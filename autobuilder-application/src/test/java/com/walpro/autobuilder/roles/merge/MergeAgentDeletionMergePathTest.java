@@ -260,9 +260,9 @@ class MergeAgentDeletionMergePathTest {
             var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
             var rollback = new MergeRollbackService();
             var fragmentation = new PackageFragmentationCheck(files);
-            var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
+            var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                    mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                    mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                     new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
             journal.wire(agent);
@@ -296,9 +296,9 @@ class MergeAgentDeletionMergePathTest {
         when(build.isEnabled()).thenReturn(true);
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
+        var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
-        var agent = new MergeAgent(files, collector, processor, tracker, registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+        var agent = new MergeAgent(files, collector, processor, tracker, registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
@@ -440,12 +440,12 @@ class MergeAgentDeletionMergePathTest {
         });
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
+        var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalFixture.class);
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);

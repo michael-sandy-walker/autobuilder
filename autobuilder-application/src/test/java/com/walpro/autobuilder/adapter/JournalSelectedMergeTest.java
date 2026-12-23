@@ -223,12 +223,12 @@ class JournalSelectedMergeTest {
                 .thenAnswer(call -> MergeResult.asMerged(call.getArgument(1), "candidate", Set.of("cycle")));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
+        var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
         var goals = mock(GoalFixture.class);
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);

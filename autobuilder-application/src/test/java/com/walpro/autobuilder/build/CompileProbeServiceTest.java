@@ -31,6 +31,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -78,7 +79,7 @@ class CompileProbeServiceTest {
         // just returns Optional.empty() against the tmp output tree (no pre-existing .java files
         // share the simple name of the test's MemberController write).
         PackageFragmentationCheck fragCheck = new PackageFragmentationCheck(fileService);
-        probe = new CompileProbeService(fileService, new MergeRollbackService(), buildExecutor, injector, fragCheck);
+        probe = new CompileProbeService(fileService, new MergeRollbackService(), com.walpro.autobuilder.build.TreeCompiler.unrecorded(buildExecutor), injector, fragCheck);
         Files.createDirectories(tmp.resolve("output"));
 
         when(buildExecutor.isEnabled()).thenReturn(true);
@@ -210,11 +211,11 @@ class CompileProbeServiceTest {
         CycleContextData ctx = baseContext().evolutionRanThisCycle(true).build();
         probeIn(ctx, true);
 
-        verify(behaviourLogger).buildFixAttempt("cycle-current", "probe", 0, null,
-                "CANNOT_FIND_SYMBOL", null, List.of(), "COMPILE_ERROR", 1L);
-        verify(behaviourLogger).buildFixAttempt("cycle-current", "inner-loop", 1,
-                "symbol-import:import-only", "CANNOT_FIND_SYMBOL", "List",
-                List.of(MEMBER_CONTROLLER), "COMPILE_OK", 1L);
+        verify(behaviourLogger).buildFixAttempt(eq("cycle-current"), eq("probe"), eq(0), eq(null),
+                eq("CANNOT_FIND_SYMBOL"), eq(null), eq(List.of()), eq("COMPILE_ERROR"), org.mockito.ArgumentMatchers.anyLong());
+        verify(behaviourLogger).buildFixAttempt(eq("cycle-current"), eq("inner-loop"), eq(1),
+                eq("symbol-import:import-only"), eq("CANNOT_FIND_SYMBOL"), eq("List"),
+                eq(List.of(MEMBER_CONTROLLER)), eq("COMPILE_OK"), org.mockito.ArgumentMatchers.anyLong());
     }
 
     /**

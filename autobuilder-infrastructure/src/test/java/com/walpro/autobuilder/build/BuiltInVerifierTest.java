@@ -22,6 +22,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,37 @@ class BuiltInVerifierTest {
     @Test
     void aBuildThatDidNotFinishSaysNothingAboutTheTree() {
         assertThat(packaging(BuildResult.TIMEOUT, "")).isEqualTo(new NotMeasured("the build ended TIMEOUT"));
+    }
+
+    /** The hosts repair from the compiler's own words, so they come whole; only the reason is made to be quoted. */
+    @Test
+    void aFailedCompileGivesItsReasonAndTheWholeOutput() {
+        String output = "[ERROR] " + tree + "/src/main/java/Nib.java:[3,9] incompatible types: Ink\n[ERROR] done\n";
+        when(builds.executeIn(any(), any(), isNull())).thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR, output, 1, "compile", "c",
+                List.of("Nib.java")));
+
+        assertThat(compiling(false)).isInstanceOfSatisfying(Failed.class, failed -> {
+            assertThat(failed.output()).isEqualTo(output);
+            assertThat(failed.reason()).isEqualTo("src/main/java/Nib.java:[3,9] incompatible types: Ink");
+            assertThat(failed.files()).containsExactly("Nib.java");
+            assertThat(failed.builds()).isFalse();
+        });
+    }
+
+    @Test
+    void theTestsAreCompiledOnlyWhereAsked_andACompileCutOffIsToldFromOneNotMade() {
+        when(builds.executeIn(any(), any(), isNull())).thenReturn(new BuildOutcome(BuildResult.TIMEOUT, "", 1, "compile", "c"));
+        when(builds.executeIn(any(), any(), eq("mvn test-compile"))).thenReturn(BuildOutcome.skipped("switched off"));
+
+        assertThat(compiling(false)).isInstanceOfSatisfying(NotMeasured.class, n -> assertThat(n.cutOff()).isTrue());
+        assertThat(compiling(true)).isInstanceOfSatisfying(NotMeasured.class, n -> {
+            assertThat(n.cutOff()).isFalse();
+            assertThat(n.why()).contains("switched off");
+        });
+    }
+
+    private Answer compiling(boolean withTests) {
+        return ((CapabilityResult.Success<Answer>) verifier.execute(Request.compiling(tree.toString(), "c", withTests), null)).output();
     }
 
     @Test

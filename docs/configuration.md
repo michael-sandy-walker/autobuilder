@@ -31,7 +31,7 @@ the code.
 | `autobuilder.build.boot-gate.port-env-var` | The environment variable the started artifact reads its port from; empty passes none. | (empty) | `SERVER_PORT` | `ArtifactLauncher` |
 | `autobuilder.build.boot-gate.readiness-timeout-ms` | How long the started artifact has to become ready before the boot gate fails it. | `60000` | `60000` | `ArtifactLauncher` |
 | `autobuilder.build.boot-gate.request-timeout-ms` | The timeout of each request the boot gate sends to the started artifact. | `5000` | `5000` | `ArtifactLauncher` |
-| `autobuilder.build.command` | The command that compiles the target project. | `mvn compile` | `mvn compile` | `BuildExecutor` |
+| `autobuilder.build.command` | The command that compiles the target project. | `mvn compile` | `mvn compile` | `BuildExecutor`, `TreeCompiler` |
 | `autobuilder.build.criterion-probe.llm-fallback-enabled` | Whether a criterion the deterministic path cannot construct may fall back to a model call. | `false` |  | `CriterionProbeSynthesizer` |
 | `autobuilder.build.diagnostic-line-cap` | Trailing-line cap on the concatenated diagnostic block — bounds prompt cost. | `60` | `60` | `BuildToolProbeProperties` |
 | `autobuilder.build.diagnostic-timeout-ms` | Per-command timeout. | `30_000L` | `30000` | `BuildToolProbeProperties` |
@@ -60,7 +60,7 @@ the code.
 | `autobuilder.build.test-directories` | `toolName -> test directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.test-gate.command` | The command that runs the project's tests (the test gate's own). | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `SuiteRunner`, `TestRunGate` |
 | `autobuilder.build.test-gate.enabled` | Whether the project's own tests are run (after a merge and at the completion edge). | `true` | `true` | `TestRunGate` |
-| `autobuilder.build.test-scope-command` | Build command used when the staged mutation ITSELF touches test sources. | `mvn test-compile` | `mvn test-compile` | `CompileProbeService` |
+| `autobuilder.build.test-scope-command` | Build command used when the staged mutation ITSELF touches test sources. | `mvn test-compile` | `mvn test-compile` | `BuiltInVerifier`, `TreeCompiler` |
 | `autobuilder.build.timeout-ms` | The longest one build command may run before it is stopped. | `120000` | `120000` | `BuildExecutor` |
 | `autobuilder.build.tool-detection` | `filename -> toolName` (e.g. | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.working-dir` | A directory every build command runs in instead of the one asked for; empty runs each where it is asked (the target's output). | (empty) | `${file.base-path}/output` | `BuildExecutor` |

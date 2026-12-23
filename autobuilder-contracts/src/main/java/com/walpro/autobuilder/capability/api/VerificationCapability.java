@@ -10,15 +10,19 @@ import java.util.List;
 /**
  * A verifier measures whether a project's tree passes a check. It changes nothing in the sources it is given and
  * decides nothing: whether a failure is repaired, refuses a closure or rejects a candidate is the host's.
- * Version 3 adds the tests check.
+ * Version 4 adds the compile checks, a failing tool's own output and the check that was cut off.
  */
 public interface VerificationCapability extends Capability<VerificationCapability.Request, VerificationCapability.Answer> {
     CapabilityContract CONTRACT = new CapabilityContract(
-            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("3")),
-            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("3")));
+            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("4")),
+            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("4")));
 
     /** What is asked of the tree. */
     enum Check {
+        /** What the project is made of compiles; its tests are not looked at. */
+        COMPILE,
+        /** As {@link #COMPILE}, its tests included. */
+        COMPILE_WITH_TESTS,
         /** It builds into its artifact, and an artifact meant to be started can be. */
         PACKAGE,
         /** Its packaged artifact starts and does what the specification states; one built earlier is not judged. */
@@ -41,6 +45,10 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
 
         public static Request packaging(String tree, String cycle) {
             return new Request(Check.PACKAGE, tree, cycle, "", List.of(), false);
+        }
+
+        public static Request compiling(String tree, String cycle, boolean withTests) {
+            return new Request(withTests ? Check.COMPILE_WITH_TESTS : Check.COMPILE, tree, cycle, "", List.of(), false);
         }
 
         public static Request tests(String tree, String cycle) {
@@ -126,8 +134,11 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
      * @param files  the files the failure names, as the tool names them; empty when it names none
      * @param builds whether what the check needs of the tree was built, so that what fails is the artifact or a test
      * @param claim  which of the host's claims about the tree fails, where the verifier can tell; null otherwise
+     * @param output what the failing tool printed, for a host that repairs from it: a compile check gives it, unshortened
+     *               but for what the tool's runner cut; empty where the reason is all there is
      */
-    record Failed(String reason, List<String> files, boolean builds, String claim, Observed seen) implements Answer {
+    record Failed(String reason, List<String> files, boolean builds, String claim, Observed seen, String output)
+            implements Answer {
         public Failed {
             files = List.copyOf(files);
         }
@@ -135,8 +146,20 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
         public Failed(String reason, List<String> files, boolean builds) {
             this(reason, files, builds, null, Observed.NOTHING);
         }
+
+        public Failed(String reason, List<String> files, boolean builds, String claim, Observed seen) {
+            this(reason, files, builds, claim, seen, "");
+        }
     }
 
-    /** No answer could be had, which says nothing about the tree. */
-    record NotMeasured(String why) implements Answer {}
+    /**
+     * No answer could be had, which says nothing about the tree.
+     *
+     * @param cutOff whether the check was under way and stopped at its time limit
+     */
+    record NotMeasured(String why, boolean cutOff) implements Answer {
+        public NotMeasured(String why) {
+            this(why, false);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.roles.merge;
 
-import com.walpro.autobuilder.port.BuildTool;
+import com.walpro.autobuilder.build.TreeCompiler;
+import com.walpro.autobuilder.port.CapabilityRunner;
 
 import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
@@ -94,7 +95,7 @@ public class MergeAgent implements ExecutionAgent {
     private final MergeActionRegistrar mergeActionRegistrar;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
-    private final BuildTool buildExecutor;
+    private final TreeCompiler compiler;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
 
     private final MergeRollbackService mergeRollbackService;
@@ -389,7 +390,7 @@ public class MergeAgent implements ExecutionAgent {
             MergeRecorder.Manifest stagedManifest = recorded.manifest();
             // T1-DW: capture previous outcome BEFORE overwriting — rollback condition needs it.
             BuildOutcome previousBuildOutcome = context.buildOutcome();
-            BuildOutcome buildOutcome = buildExecutor.executeIn(mergeTree, cycleId, null);
+            BuildOutcome buildOutcome = compiler.decide(Path.of(mergeTree), CapabilityRunner.Scope.of(context));
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedIOException("Merge interrupted during staged build");
             }
@@ -586,7 +587,8 @@ public class MergeAgent implements ExecutionAgent {
             if (!repairs.original().keySet().containsAll(changedPaths)) {
                 throw new IOException("Repair changed inputs outside its recorded paths");
             }
-            var build = buildExecutor.executeIn(workspace.directory().toString(), cycleId + "-merge-repair", null);
+            var build = compiler.decide(workspace.directory(),
+                    new CapabilityRunner.Scope(cycleId + "-merge-repair", CapabilityRunner.Scope.of(synthesis).goals()));
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedIOException("Merge interrupted during repair build");
             }

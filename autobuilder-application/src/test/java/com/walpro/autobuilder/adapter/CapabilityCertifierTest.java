@@ -90,6 +90,11 @@ class CapabilityCertifierTest {
 
     private CapabilityCertifier certifier() {
         BuildTool tool = new BuildTool() {
+            @Override
+            public java.time.Duration longestBuild() {
+                return java.time.Duration.ofSeconds(1);
+            }
+
             public boolean isEnabled() {
                 return true;
             }

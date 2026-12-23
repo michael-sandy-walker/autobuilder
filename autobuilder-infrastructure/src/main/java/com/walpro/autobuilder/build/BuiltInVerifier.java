@@ -12,6 +12,7 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
 import com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.port.BuildTool;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.util.ClassDigest;
@@ -42,7 +43,7 @@ public class BuiltInVerifier implements VerificationCapability {
      * launchable-archive check.
      */
     private final String applicationPackagingMarkers;
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
     private final ArtifactLauncher launcher;
     private final SuiteRunner suites;
 
@@ -51,13 +52,17 @@ public class BuiltInVerifier implements VerificationCapability {
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
+    /** Build command used when the staged mutation ITSELF touches test sources. */
+    @Value("${autobuilder.build.test-scope-command:mvn test-compile}")
+    private String compileWithTestsCommand = "mvn test-compile";
+
     public BuiltInVerifier(
             // The command that packages the target project.
             @Value("${autobuilder.build.package-gate.command:mvn package -DskipTests}") String packageCommand,
             // Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact.
             @Value("${autobuilder.build.package-gate.application-packaging-markers:spring-boot-maven-plugin}")
             String applicationPackagingMarkers,
-            BuildExecutor buildExecutor, ArtifactLauncher launcher, SuiteRunner suites) {
+            BuildTool buildExecutor, ArtifactLauncher launcher, SuiteRunner suites) {
         this.suites = suites;
         this.launcher = launcher;
         this.packageCommand = packageCommand;
@@ -81,11 +86,27 @@ public class BuiltInVerifier implements VerificationCapability {
     @Override
     public CapabilityResult<Answer> execute(Request request, ExecutionContext context) {
         var answer = switch (request.check()) {
+            case COMPILE -> compiles(request, null);
+            case COMPILE_WITH_TESTS -> compiles(request, compileWithTestsCommand);
             case PACKAGE -> packages(request.tree(), request.cycle());
             case START -> starts(request);
             case TESTS -> suites.run(Path.of(request.tree()), request.cycle());
         };
         return new CapabilityResult.Success<>(answer, List.of(), Map.of());
+    }
+
+    /** @param command null for the build tool's own compile command */
+    private Answer compiles(Request request, String command) {
+        BuildOutcome outcome = buildExecutor.executeIn(request.tree(), request.cycle(), command);
+        return switch (outcome.result()) {
+            case COMPILE_OK -> new Passed();
+            case COMPILE_ERROR -> new Failed(BuildStderrLines.pickBestSingleLine(
+                    new QuotedOutput(Path.of(request.tree())).withoutMachinePaths(outcome.stderrTail())), outcome.errorFiles(), false, null,
+                    Observed.NOTHING, outcome.stderrTail());
+            case TIMEOUT -> new NotMeasured("the compile was stopped at its time limit", true);
+            default -> new NotMeasured("the compile ended " + outcome.result()
+                    + (outcome.stderrTail().isBlank() ? "" : ": " + outcome.stderrTail()));
+        };
     }
 
     /** T4-AN-8: the project builds into its artifact, and the artifact of an application can be started. */

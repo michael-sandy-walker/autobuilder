@@ -1,6 +1,5 @@
 package com.walpro.autobuilder.build;
 
-import com.walpro.autobuilder.port.BuildTool;
 
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.build.inject.CompileFixInjector;
@@ -15,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -66,24 +64,9 @@ public class CompileProbeService {
     @Autowired(required = false)
     private com.walpro.autobuilder.build.BuildInputMatcher kernelEvaluationObserver;
 
-    private final BuildTool buildExecutor;
+    private final TreeCompiler compiler;
     private final CompileFixInjector compileFixInjector;
     private final PackageFragmentationCheck packageFragmentationCheck;
-
-    /**
-     * T4-BN-3 (scoped probe): build command used when the staged mutation ITSELF touches test
-     * sources. The blanket T4-BN-2 flip (every probe compiles tests) was the bisect-confirmed
-     * regression behind the 06-17→06-23 fulfillment cliff and stays reverted — but with a
-     * main-only probe a mutation that writes a broken test file passes COMPILE_OK and the break
-     * merges silently, surfacing only at the completion edge where the loop cannot iterate on it
-     * (run 17, 2026-07-06: tests born broken at 15:03, 18 min of closure churn, false give-up on
-     * a runtime-correct artifact). Scoping the wider compile to test-touching mutations gives
-     * test edits an in-cycle gradient while main-only mutations keep the main-only probe — the
-     * freeze mechanism (good main work rejected over test breakage) cannot recur.
-     */
-    @Setter
-    @Value("${autobuilder.build.test-scope-command:mvn test-compile}")
-    private String testScopeCommand = "mvn test-compile";
 
     /** T4-BH: optional behaviour trace logger — emits {@code package_fragmentation_detected} on probe-time gate. */
     @Setter
@@ -128,7 +111,7 @@ public class CompileProbeService {
      * Returns the build outcome and proposed fixes after disposing of that copy.
      */
     public ProbeResult probeIsolated(CycleContextData context, boolean allowInjection) {
-        if (!buildExecutor.isEnabled()) {
+        if (!compiler.isEnabled()) {
             return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
         }
         try (var workspace = openWorkspace(context)) {
@@ -183,7 +166,7 @@ public class CompileProbeService {
     }
 
     private ProbeResult probe(CycleContextData context, boolean allowInjection) {
-        if (!buildExecutor.isEnabled()) {
+        if (!compiler.isEnabled()) {
             return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
         }
 
@@ -284,15 +267,16 @@ public class CompileProbeService {
         MergeRollbackPoint rollbackPoint = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
         // T4-BN-3 scoped probe: a mutation that touches test sources is probed with the wider
         // test-compile command so its own test break is visible THIS cycle; everything else keeps
-        // the main-only command (the reverted T4-BN-2 blanket flip must not sneak back in).
+        // the main-only command (the reverted T4-BN-2 blanket flip must not sneak back in: with it, good main
+        // work was rejected over test breakage). Without the wider one a broken test merges unseen and surfaces only
+        // at the completion edge (run 17, 2026-07-06).
         boolean touchesTestSources = proposedFiles.keySet().stream()
                 .anyMatch(CompileProbeService::isTestSourcePath);
         boolean confinedToTestSources = touchesTestSources && proposedFiles.keySet().stream()
                 .allMatch(CompileProbeService::isTestSourcePath);
-        String probeCommand = touchesTestSources ? testScopeCommand : null;
         UUID kernelBuildCandidateId = kernelEvaluationObserver == null
                 ? null : kernelEvaluationObserver.matchBuildInput(context);
-        BuildOutcome outcome = buildExecutor.executeIn(outputPath, cycleId, probeCommand);
+        BuildOutcome outcome = compiler.look(Path.of(outputPath), cycleId, touchesTestSources);
         log.info("T1-EC: probe result={} ({} files written{}{})", outcome.result(), originalContents.size(),
                 deletions.isEmpty() ? "" : ", " + deletions.size() + " deleted",
                 touchesTestSources ? ", test-scoped probe" : "");
@@ -313,7 +297,7 @@ public class CompileProbeService {
             // branch) never got the deterministic fix and had to rely on the LLM noticing and
             // fixing the missing dependency from prose alone (observed live 2026-07-07).
             if (allowInjection) {
-                var repaired = tryStagedTestDependencyRepair(context, outcome, outputPath, cycleId, probeCommand,
+                var repaired = tryStagedTestDependencyRepair(context, outcome, outputPath, cycleId, touchesTestSources,
                         originalContents, newlyAddedPaths);
                 if (repaired != null) {
                     observeResidual(context, repaired.outcome(), repaired.appliedFixes(), proposedFiles);
@@ -339,7 +323,7 @@ public class CompileProbeService {
         if (outcome.result() == BuildResult.COMPILE_ERROR) {
             ProbeResult injected = allowInjection
                     ? tryInjectAndReProbe(context, outcome, outputPath, cycleId, originalContents, newlyAddedPaths,
-                            probeCommand)
+                            touchesTestSources)
                     : null;
             if (injected != null) {
                 // T2-EF: feed the run-level recurring-defect tracker with the POST-inner-loop
@@ -360,7 +344,7 @@ public class CompileProbeService {
 
     /** A dependency change can leave the probe only as a recorded repair that compiled. */
     private ProbeResult tryStagedTestDependencyRepair(CycleContextData context, BuildOutcome failure, String tree,
-                                                      String cycleId, String command, Map<String, String> original,
+                                                      String cycleId, boolean withTests, Map<String, String> original,
                                                       Set<String> newlyAdded) {
         String path = "pom.xml";
         String target = tree + "/" + path;
@@ -383,7 +367,7 @@ public class CompileProbeService {
         var proposal = new FixProposal(List.of(new FileMutation(path, after.get())), record);
         try {
             fileService.writeFile(target, after.get());
-            var rebuilt = buildExecutor.executeIn(tree, cycleId, command);
+            var rebuilt = compiler.look(Path.of(tree), cycleId, withTests);
             emitBuildFixAttempt(context.cycleName(), "inner-loop", 1, proposal, rebuilt);
             if (rebuilt.result() == BuildResult.COMPILE_OK) {
                 original.putIfAbsent(path, before);
@@ -469,7 +453,7 @@ public class CompileProbeService {
                                             String cycleId,
                                             Map<String, String> originalContents,
                                             Set<String> newlyAddedPaths,
-                                            String probeCommand) {
+                                            boolean touchesTestSources) {
         List<FixProposal> applied = new ArrayList<>();
         // (proposal, the outcome of the re-probe right after it) — recorded on the ledger when the chain clears.
         List<Map.Entry<FixProposal, BuildOutcome>> attempts = new ArrayList<>();
@@ -528,7 +512,7 @@ public class CompileProbeService {
             extendedRollback = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
             // Re-probe with the same command as the initial probe — a test-scoped probe whose fix
             // is re-checked main-only would go green while the staged test source is still broken.
-            BuildOutcome secondOutcome = buildExecutor.executeIn(outputPath, cycleId, probeCommand);
+            BuildOutcome secondOutcome = compiler.look(Path.of(outputPath), cycleId, touchesTestSources);
             log.info("CompileFixInjector: re-probe after rule={} result={} (pass {})",
                     proposal.record().rule(), secondOutcome.result(), pass + 1);
             emitBuildFixAttempt(context.cycleName(), "inner-loop", pass + 1, proposal, secondOutcome);

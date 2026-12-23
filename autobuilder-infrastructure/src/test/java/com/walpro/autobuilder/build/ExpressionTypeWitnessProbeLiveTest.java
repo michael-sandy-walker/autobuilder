@@ -50,7 +50,7 @@ class ExpressionTypeWitnessProbeLiveTest {
         CompileFixInjector injector = new CompileFixInjector(List.of(new ExpressionTypeWitnessResolver()), ledger,
                 staticAgent, mock(com.walpro.autobuilder.build.inject.SymbolImportLookupService.class),
                 mock(com.walpro.autobuilder.build.inject.WellKnownPackageRegistry.class));
-        CompileProbeService probe = new CompileProbeService(fileService, new MergeRollbackService(), maven, injector,
+        CompileProbeService probe = new CompileProbeService(fileService, new MergeRollbackService(), com.walpro.autobuilder.build.TreeCompiler.unrecorded(maven), injector,
                 new PackageFragmentationCheck(fileService));
         CycleContextData context = CycleContextData.builder().cycleName("cycle-replay").outputPath(fileService.resolveSecurePath("output").toString())
                 .evolutionRanThisCycle(true).evolutionOutcome(new EvolutionOutcome(files, List.of(), "llm", "")).build();

@@ -6,6 +6,7 @@ import com.walpro.autobuilder.capability.api.VerificationCapability.NotMeasured;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Observed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Passed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Suite;
+import com.walpro.autobuilder.port.BuildTool;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,12 +65,12 @@ public class SuiteRunner {
     static final int MAX_INPUT_LENGTH = 400;
 
     private final String testCommand;
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
 
     public SuiteRunner(
             // The command that runs the target project's tests.
             @Value("${autobuilder.build.test-gate.command:mvn test}") String testCommand,
-            BuildExecutor buildExecutor) {
+            BuildTool buildExecutor) {
         this.testCommand = testCommand;
         this.buildExecutor = buildExecutor;
     }

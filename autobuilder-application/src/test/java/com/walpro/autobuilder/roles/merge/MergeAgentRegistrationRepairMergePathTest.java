@@ -170,11 +170,11 @@ class MergeAgentRegistrationRepairMergePathTest {
 
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(fileService);
-        var probe = new CompileProbeService(fileService, rollback, buildExecutor, mock(CompileFixInjector.class),
+        var probe = new CompileProbeService(fileService, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(buildExecutor), mock(CompileFixInjector.class),
                 fragmentation);
         MergeAgent agent = new MergeAgent(
                 fileService, collector, mergeProcessor, tracker, registrar, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
-                buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
+                com.walpro.autobuilder.build.TreeCompiler.unrecorded(buildExecutor), injector, rollback, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         journal.wire(agent);
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.

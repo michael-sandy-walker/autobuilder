@@ -69,6 +69,11 @@ class PortsTest {
 
     /** A build tool that compiles nothing and reports every tree it was given as building cleanly. */
     static final class RecordingBuildTool implements BuildTool {
+            @Override
+            public java.time.Duration longestBuild() {
+                return java.time.Duration.ofSeconds(1);
+            }
+
         final List<Path> trees = new ArrayList<>();
         final List<Boolean> candidatePresent = new ArrayList<>();
 
@@ -101,7 +106,7 @@ class PortsTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         Files.createDirectories(project.resolve("output"));
         var tool = new RecordingBuildTool();
-        var probe = new CompileProbeService(files, new MergeRollbackService(), tool, mock(CompileFixInjector.class),
+        var probe = new CompileProbeService(files, new MergeRollbackService(), com.walpro.autobuilder.build.TreeCompiler.unrecorded(tool), mock(CompileFixInjector.class),
                 new PackageFragmentationCheck(files));
         var context = CycleContextData.builder().cycleName("cycle-port").outputPath("output")
                 .evolutionOutcome(new EvolutionOutcome(

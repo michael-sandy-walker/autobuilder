@@ -40,9 +40,9 @@ final class StagedMergeFixture {
                 com.walpro.autobuilder.build.BuildErrorClassifier.classify(call.getArgument(0)));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
+        var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
         var agent = new MergeAgent(files, journal.collector(files), processor,
-                new CycleMergeTracker(), registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                new CycleMergeTracker(), registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);
         journal.wire(agent);

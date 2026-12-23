@@ -616,7 +616,7 @@ class EvaluationAgentTest {
         var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         var injector = mock(com.walpro.autobuilder.build.inject.CompileFixInjector.class);
         var realProbe = new CompileProbeService(files, new com.walpro.autobuilder.build.MergeRollbackService(),
-                build, injector, new com.walpro.autobuilder.build.PackageFragmentationCheck(files));
+                com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), injector, new com.walpro.autobuilder.build.PackageFragmentationCheck(files));
         files.writeFile("output/src/Main.java", "class Main {}");
         files.writeFile("mutations/cycle-1/src/Main.java", "class Main { Missing field; }");
         var context = baseContext().withOutputPath("output").withEvolutionRanThisCycle(true)

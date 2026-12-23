@@ -122,6 +122,7 @@ public class BuildExecutor implements com.walpro.autobuilder.port.BuildTool {
     }
 
     /** The longest one build may take; past it the process is stopped. */
+    @Override
     public java.time.Duration longestBuild() {
         return java.time.Duration.ofMillis(timeoutMs);
     }

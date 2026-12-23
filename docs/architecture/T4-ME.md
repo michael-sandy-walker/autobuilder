@@ -63,6 +63,59 @@ tests, start) and what the check needs from the specification. It answers **pass
 The gate classes stay as the hosts: they decide whether to ask, repair, keep the last result and turn the answer into
 what their callers read. Order: packaging, start, tests, compile.
 
+## The criteria judgement contract (draft, 2026-12-23, for the user's review; nothing built)
+
+One question: which of these criteria do these files meet? Asked today through `CriteriaVerificationService`
+(1,121 lines), which also decides who answers, remembers, and says what an answer means.
+
+**How it is used** (61 archived runs since 2026-12-07, 845 cycles, nearly all of them firestarter): 539 model readings
+for a closure or a work item of the criteria check, 232 readings recorded for a subgoal; 17 readings needed several
+prompts, 12 were thrown away because a file had been cut. No reading came back empty or unreadable.
+
+**The request:** what the work is for, the criteria, the files, and what the loop observed of them (the wiring facts, the
+test run), as named sections like the evaluation's.
+
+**The answer:** one verdict per criterion, in the order asked, or "unusable" with why.
+
+| Verdict | Means | What the host does with it today |
+|---|---|---|
+| met | It holds, judged on whole files; a verdict on a cut file may never be this one | Counts toward closing |
+| not met | The files shown contradict it or lack it; a part of the files is enough for this | Work item, or the closure is refused |
+| not judged, and why | It could not be settled | The closure is put off |
+| not about this tree, naming the files it asks for | No reading of these files can settle it | Closes only when the objective is met by the project's tests |
+
+**What stays with the host:** answering a criterion from a record before any model is asked (the test run, the changes
+since adoption, the declarations), remembering answers for an unchanged tree, asking afresh, which files are left out
+(the accepted derived tests), and what a verdict does to a goal.
+
+**What moves behind the contract:** the prompts, fitting the files into the model's window (one prompt, or several with
+the rest outlined), locating the files a criterion is about, and reading the reply.
+
+**An attempt** where a goal closes on the answer: the root's closure, the closing of a goal in the journal, the work item
+of the criteria check, and an "already implemented" answer. A look: the check before a pause, before an exhausted
+subgoal is given up or a goal is pruned, and a project merge. The journal's closing asks outside its write lock, so an
+attempt can be recorded there.
+
+### Decisions
+
+- **C1: a criterion the reply leaves out.** Today it depends on the size of the tree: in one prompt it counts as not met
+  and becomes work on code nobody judged; in several prompts it counts as not judged. *Recommended:* not judged, always,
+  and asked once more by itself before the closure is put off. How often it happens is not known; the build counts it.
+- **C2: who fits the files into the window.** *Recommended:* the provider, because the window is its model's. Then a
+  provider that reads files by itself needs no change of the contract. The other way, the host cutting the files, keeps
+  one more rule in one place and rules such a provider out.
+- **C3: a reason beside each verdict.** *Recommended:* the contract has room for one and the built-in leaves it empty.
+  Asking the model for reasons changes the prompt, and with it the verdicts, so it needs its own measurement.
+- **C4: one contract with criteria grounding** ("does the specification state this criterion?", `CriteriaGroundingService`).
+  *Recommended:* no. It judges a sentence against the specification, not files; the inventory lists it apart.
+
+### Steps
+
+1. The contract; the built-in behind it with today's prompts, compared text for text with the old ones on recorded trees.
+2. `CriteriaVerificationService` becomes the host, C1 with it.
+3. A scripted judge in its place in a test: closure, work item and journal closing carried by its verdicts alone.
+4. The suite, and a field run that reaches closure.
+
 ## Dependencies
 
 - T4-MF (steps name capabilities) and T4-MC (`AttemptRunner`) for step 4.
@@ -130,5 +183,10 @@ what their callers read. Order: packaging, start, tests, compile.
   structural repair: attempts). Field run `2026-12-23_12-20-32`: GOAL_FULFILLED, 23/23, 19 cycles, 20 min; fix chains
   repaired from the new answer, every merge build is an attempt.
   Not on the contract: the builds of `StagedLineageRepair`, `DerivedTests`, `CapabilityCertifier` and the cold read's
-  adapters. **Open:** with the verifier withdrawn in the journal a merge is left for retry with the reason in the log
-  only; the closure already pauses the run and says why.
+  adapters.
+- 2026-12-23: a verifier withdrawn in the journal pauses the run at the end of the cycle (`verifier-withdrawn`,
+  `1a6ab767`; suite 5,167), instead of leaving every merge for a retry. `StopPolicy` reads the journal each time, so the run
+  goes on once it is lifted; the closure's own mark, kept until new input came, would have stopped it again every cycle. An
+  operator could withdraw a built-in capability but not put it back (its jar was looked for); now they can. Tried on a
+  scratch project: withdrawn, paused within the cycle, put back, resumed, the next change merged.
+- 2026-12-23: the criteria judgement contract drafted for review.

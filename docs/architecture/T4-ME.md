@@ -56,7 +56,7 @@ tests, start) and what the check needs from the specification. It answers **pass
 - **A failure says what was asked** (the user, 2026-12-23): its reason names the request or command as it was sent, and
   what that left out of what the specification writes. A verifier may ask something simpler than is written; then it has
   to say so (T2-FX: "GET /loans answers 500", asked without its query, sent the loop looking in the wrong place).
-- **An attempt only where it decides something:** the acceptance of a candidate and the closure of a goal. A look
+- **An attempt only where it decides something:** the acceptance of a candidate, its merge, and the closure of a goal. A look
   taken to choose the next step (the self-check, the check before a halt, the trial of a staged repair) is asked
   without one.
 
@@ -122,3 +122,13 @@ what their callers read. Order: packaging, start, tests, compile.
   A withdrawn verifier refuses the closure here too. A tree with no tests passes and says that none was seen, so a
   candidate is never accepted on it as a measured pass.
   Field run `2026-12-23_11-47-18`: GOAL_FULFILLED, 23/23, 9 cycles; the closure's test run is an attempt in the project journal and passed.
+- 2026-12-23: step 3, the compile check, on the contract (`0dbce9d2`, version 4), so all four checks are. **A failed
+  compile answers with the tool's whole output beside the reason** (the user: "Yes, please"; the other way, errors as
+  structured entries, would rewrite every repair rule): the repairs, the classifier and the prompts parse it. Two
+  checks, with and without the tests. A check stopped at its time limit is told from one not made. `TreeCompiler`
+  asks for the compile probe (a look, each pass of the fix chain included) and for the merge (the staged merge and its
+  structural repair: attempts). Field run `2026-12-23_12-20-32`: GOAL_FULFILLED, 23/23, 19 cycles, 20 min; fix chains
+  repaired from the new answer, every merge build is an attempt.
+  Not on the contract: the builds of `StagedLineageRepair`, `DerivedTests`, `CapabilityCertifier` and the cold read's
+  adapters. **Open:** with the verifier withdrawn in the journal a merge is left for retry with the reason in the log
+  only; the closure already pauses the run and says why.

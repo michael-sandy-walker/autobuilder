@@ -603,7 +603,7 @@
 
 - [x] `T4-MA` -- Establish the modular refactoring baseline
 - [x] `T4-MB` -- Separate the kernel and version its boundary contracts
-- [ ] `T4-MC` -- Give run, cycle and attempt coordination explicit owners (reopened 2026-12-15 from the architecture review)
+- [x] `T4-MC` -- Give run, cycle and attempt coordination explicit owners (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MD` -- Separate goal operations, planning and closure (reopened 2026-12-15 from the architecture review; closed 2026-12-18)
 - [ ] `T4-MW` -- The goal package's parts receive the cycle as an argument, not from the goal tree
 - [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
@@ -613,7 +613,7 @@
 - [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [x] `T4-MJ` -- Define durable state, data migrations and projections
 - [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery (reopened 2026-12-15 from the architecture review)
-- [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services (reopened 2026-12-15 from the architecture review)
+- [x] `T4-ML` -- Route interfaces and Observatory through project-scoped application services (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths (reclosed 2026-12-15: five Maven modules, bytecode boundary rules)
 - [ ] `T4-MO` -- Complete governed development of new capabilities (reopened 2026-12-15 from the architecture review: in-loop promotion, automatic certification, the loop's own provider)
@@ -688,7 +688,7 @@
 - [x] `T5-BO` — The run is narrated and drawn, but neither says what the loop is doing RIGHT NOW: no current file, no criteria on the goal graph, and rewinds happen silently; filed 2026-09-12 from the user's review — six observations kept in ONE ticket because they are one complaint, that the surfaces report state rather than activity. DoD: an operator watching a run can tell, without reading the log, which file is being edited, which criteria the current goal carries, and that a rewind happened, with a path narrated say-ably by ear. The voice is often not active and the cause is not yet established, so that half needs a reproduction before a fix -- CLOSED 2026-11-08 after five listening runs with the user (rewind voice not heard; amended, stated)
 
 ## Tier 6 — Harness & yardsticks (26)
-- [ ] `T6-Z` -- the T4-MA scripted-cycle and publication-recovery drivers fail since T4-MD (the scripted rejection is now accepted)
+- [x] `T6-Z` -- the T4-MA scripted-cycle and publication-recovery drivers fail since T4-MD (the scripted rejection is now accepted)
 - [x] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
 - [x] `T6-Y` -- a review that agrees with a draft writes nothing: its ticket notes and the checker's agreement never reach the roadmap
 - [x] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts

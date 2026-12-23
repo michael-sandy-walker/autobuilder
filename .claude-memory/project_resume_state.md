@@ -13,9 +13,10 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `40e04a5f`. Suite 5,143 (32 skipped), green. No run live; the stash of step 6 is used up.
+- **Branch `kernel-model`.** Code head `a7b75db2`. Suite 5,144 (32 skipped), green. No run live; the stash of step 6 is used up.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
-- **Next, to be chosen with the user:** what keeps T4-MC open (three jobs in `CycleExecutor`, the queued-together test, T6-Z), then T4-ME step 3 (verification first). T4-ML waits only for the word to close. T1-II and T2-FY are filed, not to be fixed immediately.
+- **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
+- **Next:** T4-ME step 3, verification first (T4-MG needs it), per the capability inventory. T1-II and T2-FY are filed, not to be fixed immediately.
 
 ## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED
 

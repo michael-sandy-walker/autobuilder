@@ -149,6 +149,10 @@ public class ArtifactLauncher {
          * from 76 to 6 on one slow boot in run 2026-09-23_02-48-06.
          */
         private long criterionProbeMs;
+        /** T1-IF: the endpoints that failed on their own, and whether a criterion went unjudged for want of its setup. */
+        private final Set<String> failingEndpoints = new java.util.LinkedHashSet<>();
+        private final Set<String> failingApart = new java.util.LinkedHashSet<>();
+        private boolean setupRefused;
         /** T2-FP: every answer the application gave this look. */
         private final RouteAnswers answers = new RouteAnswers();
 
@@ -237,7 +241,7 @@ public class ArtifactLauncher {
         // servesWithCriteriaOwnedElsewhere() reads a criterion refutation as the other claim it is.
         return new BootGate.BootObservation(evidence.launchedAndServed,
                 List.copyOf(evidence.passingCriteria), List.copyOf(evidence.passingClaims),
-                evidence.criterionProbeMs, refutation);
+                evidence.criterionProbeMs, refutation, List.copyOf(evidence.failingApart));
     }
 
     private Optional<ClaimRefutation> launchFrom(Path tree, String cycleId, String specText,
@@ -435,7 +439,7 @@ public class ArtifactLauncher {
             Set<Endpoint> specStated = specBehaviourQuery == null
                     ? Set.of() : specBehaviourQuery.statedBehaviours(specText).keySet();
             List<String> endpointFailures = probeDeclaredEndpoints(
-                    client, port, declared, specText, workingDir, specStated, evidence.answers);
+                    client, port, declared, specText, workingDir, specStated, evidence);
             if (!endpointFailures.isEmpty()) {
                 // T1-FJ (2026-07-07 run 22): a bare status code ("GET /loans answers 500") is not
                 // actionable — the actual cause (e.g. "Ensure that the compiler uses the
@@ -492,6 +496,10 @@ public class ArtifactLauncher {
                 // exercised to establish it -- the launch did, and claimsObservedPassing is
                 // keyed by the assertion rather than by the words that asserted it.
                 evidence.passed(null, BootOutcomeCriterionParser.CLAIM);
+            }
+            // T1-IF: with the list cut at its limit an endpoint after it was not asked, so nothing is said to fail apart.
+            if (criterionFailures.isEmpty() && !evidence.setupRefused && endpointFailures.size() < MAX_NAMED_FAILURES) {
+                evidence.failingApart.addAll(evidence.failingEndpoints);
             }
             if (!endpointFailures.isEmpty() || !criterionFailures.isEmpty()) {
                 StringBuilder summary = new StringBuilder("the application runs, but ");
@@ -1365,7 +1373,8 @@ public class ArtifactLauncher {
      */
     private List<String> probeDeclaredEndpoints(HttpClient client, int port,
                                                 Set<Endpoint> declared, String specText, Path workingDir,
-                                                Set<Endpoint> specStatesStatusFor, RouteAnswers answers) {
+                                                Set<Endpoint> specStatesStatusFor, Evidence evidence) {
+        RouteAnswers answers = evidence.answers;
         List<String> failures = new ArrayList<>();
         boolean scanCauseNamed = false;
         for (Endpoint endpoint : declared) {
@@ -1379,6 +1388,7 @@ public class ArtifactLauncher {
             // exclusion that also puts the /{id} defect class out of reach.
             if (specStatesStatusFor.contains(endpoint)) continue;
             String asked = asked(endpoint, specText);
+            int before = failures.size();
             if ("GET".equals(endpoint.verb())) {
                 try {
                     HttpResponse<Void> response = client.send(
@@ -1431,6 +1441,7 @@ public class ArtifactLauncher {
                     }
                 }
             }
+            if (failures.size() > before) evidence.failingEndpoints.add(endpoint.toString());
         }
         return failures;
     }
@@ -1641,6 +1652,7 @@ public class ArtifactLauncher {
                 evidence.passed(criterion, assertion.describe());
             }
         }
+        evidence.setupRefused = unobserved.containsKey(Unobserved.SETUP_REFUSED);
         int unobservedTotal = unobserved.values().stream().mapToInt(Integer::intValue).sum();
         if (asStored > 0) log.info("T4-EK: {} criterion(s) run as their stored exercise", asStored);
         log.info("T4-CU: behavioural criteria probed={} skipped={} "

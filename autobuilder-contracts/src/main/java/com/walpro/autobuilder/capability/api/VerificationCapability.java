@@ -10,12 +10,12 @@ import java.util.List;
 /**
  * A verifier measures whether a project's tree passes a check. It changes nothing in the sources it is given and
  * decides nothing: whether a failure is repaired, refuses a closure or rejects a candidate is the host's.
- * Version 4 adds the compile checks, a failing tool's own output and the check that was cut off.
+ * Version 5 adds which operations of a running artifact fail apart from the criteria asked.
  */
 public interface VerificationCapability extends Capability<VerificationCapability.Request, VerificationCapability.Answer> {
     CapabilityContract CONTRACT = new CapabilityContract(
-            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("4")),
-            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("4")));
+            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("5")),
+            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("5")));
 
     /** What is asked of the tree. */
     enum Check {
@@ -65,24 +65,33 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
      * @param criteriaRefuted the asked criteria seen not to hold; empty also when a failure is no single criterion's
      * @param askedMs         how long asking the criteria took, the start left out
      * @param suite           how the tree's tests ran
+     * @param failingApart    the operations the specification names that fail, each as it writes them ("GET /loans"), when
+     *                        the artifact runs, they are all that fails and no asked criterion is refuted or was kept from
+     *                        being judged; empty in every other case, also when the failure is of something else
      */
     record Observed(boolean serves, List<String> criteriaMet, List<String> claimsMet, List<String> criteriaRefuted,
-                    long askedMs, Suite suite) {
+                    long askedMs, Suite suite, List<String> failingApart) {
         public static final Observed NOTHING = of(Suite.NOT_RUN);
 
         public Observed(boolean serves, List<String> criteriaMet, List<String> claimsMet, List<String> criteriaRefuted,
                         long askedMs) {
-            this(serves, criteriaMet, claimsMet, criteriaRefuted, askedMs, Suite.NOT_RUN);
+            this(serves, criteriaMet, claimsMet, criteriaRefuted, askedMs, List.of());
+        }
+
+        public Observed(boolean serves, List<String> criteriaMet, List<String> claimsMet, List<String> criteriaRefuted,
+                        long askedMs, List<String> failingApart) {
+            this(serves, criteriaMet, claimsMet, criteriaRefuted, askedMs, Suite.NOT_RUN, failingApart);
         }
 
         public static Observed of(Suite suite) {
-            return new Observed(false, List.of(), List.of(), List.of(), 0, suite);
+            return new Observed(false, List.of(), List.of(), List.of(), 0, suite, List.of());
         }
 
         public Observed {
             criteriaMet = List.copyOf(criteriaMet);
             claimsMet = List.copyOf(claimsMet);
             criteriaRefuted = List.copyOf(criteriaRefuted);
+            failingApart = List.copyOf(failingApart);
         }
     }
 

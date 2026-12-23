@@ -1133,6 +1133,27 @@ class BootGateTest {
                 .isEmpty();
     }
 
+    /** T1-IF: which endpoints fail is said only when they are all that fails and every criterion could be judged. */
+    @Test
+    void endpointsThatFailApartFromTheCriteriaAreNamed_andOnlyThen() throws Exception {
+        packagedArtifact();
+        String spec = "Build a REST service exposing GET /items, GET /failing and POST /carts endpoints.";
+        var carts = new CriterionProbeSynthesizer.ProbeRequest("POST", "/carts", "{}");
+
+        var apart = gateProbing(List.of(carts)).observeBootsAndServes("c", spec,
+                List.of("POST /carts with invalid input returns HTTP 400"), false);
+        assertThat(apart.refutation()).isPresent();
+        assertThat(apart.failingApart()).containsExactly("GET /failing");
+        assertThat(apart.criteriaObservedPassing()).hasSize(1);
+
+        assertThat(gateProbing(List.of(carts)).observeBootsAndServes("c", spec,
+                List.of("POST /carts with a taken name returns HTTP 409"), false).failingApart())
+                .as("a criterion is refuted too").isEmpty();
+        assertThat(gateProbing(List.of(new CriterionProbeSynthesizer.ProbeRequest("POST", "/orders", "{}"), carts))
+                .observeBootsAndServes("c", spec, List.of("POST /carts with invalid input returns HTTP 400"), false).failingApart())
+                .as("a criterion could not be judged").isEmpty();
+    }
+
     @Test
     void unparseableCriteriaAreSkipped_notFailed() throws Exception {
         // Both of these are unreadable as assertions: the first names no endpoint and no status,

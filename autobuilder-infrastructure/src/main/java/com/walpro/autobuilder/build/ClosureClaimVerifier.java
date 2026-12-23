@@ -53,7 +53,8 @@ public interface ClosureClaimVerifier {
      * @return the contradiction when the artifact demonstrably refutes one of {@code criteria} —
      *         its description phrased so the loop can act on it, and the subset of
      *         {@code criteria} that was refuted where the implementation can attribute it — or
-     *         empty when it does not, or when nothing could be checked. Empty is "no opinion",
+     *         empty when it does not, or when nothing could be checked. A failure of the artifact that
+     *         touches none of {@code criteria} is no contradiction of them (T1-IF). Empty is "no opinion",
      *         never "verified".
      *         <p>T4-CU: this used to be an {@code Optional<String>}. An implementation probes the
      *         criteria one at a time and so knows which failed; flattening that to one sentence

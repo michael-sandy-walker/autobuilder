@@ -134,7 +134,7 @@ public class BuiltInVerifier implements VerificationCapability {
                 request.thorough());
         var refuted = seen.refutation();
         var observed = new Observed(seen.launchedAndServed(), seen.criteriaObservedPassing(), seen.claimsObservedPassing(),
-                refuted.map(ClaimRefutation::refutedCriteria).orElse(List.of()), seen.criterionProbeMs());
+                refuted.map(ClaimRefutation::refutedCriteria).orElse(List.of()), seen.criterionProbeMs(), seen.failingApart());
         if (refuted.isPresent()) {
             return new Failed(refuted.get().description(), List.of(), true, refuted.get().claim(), observed);
         }

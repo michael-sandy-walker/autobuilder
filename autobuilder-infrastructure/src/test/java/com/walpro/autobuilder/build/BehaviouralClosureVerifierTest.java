@@ -141,6 +141,24 @@ class BehaviouralClosureVerifierTest {
         verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of(EXECUTABLE)), anyBoolean());
     }
 
+    /** T1-IF, run 2026-12-23_19-28-08: the Books goal, held open four times for the loans endpoint nobody had built yet. */
+    @Test
+    void aFailureOfAnEndpointNoneOfItsCriteriaNamesDoesNotHoldAGoalOpen_oneItNamesDoes() {
+        var refuted = ClaimRefutation.unattributed("the application runs, but spec-named endpoint(s) fail at runtime: GET /loans");
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(new BootGate.BootObservation(false, List.of(EXECUTABLE), List.of(), 0L, Optional.of(refuted),
+                        List.of("GET /loans")));
+
+        assertThat(verifier.refute("books", List.of(EXECUTABLE, "GET /books returns HTTP 200"), null)).isEmpty();
+        assertThat(verifier.refute("loans", List.of(EXECUTABLE, "GET /loans?memberId={id} returns the member's loans"), null))
+                .as("its own endpoint, though no criterion of it could be asked").contains(refuted);
+
+        // An application that does not run, or a criterion refuted beside the endpoint, is no failure apart.
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.of(refuted)));
+        assertThat(verifier.refute("books", List.of(EXECUTABLE), null)).contains(refuted);
+    }
+
     @Test
     void anArtifactThatWillNotPackageIsNotEvidenceOfAFalseClaim() {
         // That is the build machinery's problem and it has its own gates. Refuting here would block

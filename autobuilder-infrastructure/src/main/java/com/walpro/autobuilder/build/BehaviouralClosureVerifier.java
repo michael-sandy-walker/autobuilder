@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.structure.EndpointPaths;
 import java.util.List;
 import java.util.Optional;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
@@ -126,8 +127,16 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
         // specification with no endpoints in it declares none — so a target that was never meant to
         // serve still yields no opinion on that axis. The expectation self-gates on the
         // specification's own markers rather than on a flag anyone has to remember to set.
-        Optional<ClaimRefutation> contradiction = bootGate.observeForClosure(
-                scope, specText, executable, modelFallbackAtClosure).refutation();
+        BootGate.BootObservation seen = bootGate.observeForClosure(scope, specText, executable, modelFallbackAtClosure);
+        Optional<ClaimRefutation> contradiction = seen.refutation();
+        if (contradiction.isPresent() && !seen.failingApart().isEmpty() && !namesAny(criteria, seen.failingApart())) {
+            // T1-IF: what fails is no claim of this goal. Holding it open for that kept a finished goal ahead of the one
+            // that would build the missing endpoint, and the repeated refusal paused the run (2026-12-23_19-28-08, 11/23;
+            // three runs before it). The failure has work items of its own, and the root does not close over it.
+            log.info("T1-IF: {} closes although {} fail(s): none of its {} criterion(s) names it, and none was contradicted",
+                    goalId, seen.failingApart(), criteria.size());
+            return Optional.empty();
+        }
         if (contradiction.isEmpty()) {
             // Deliberately NOT phrased as "the criteria hold". An empty result means no
             // contradiction was FOUND, which includes the case where the gate could construct no
@@ -145,6 +154,11 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
                         + " (criteria named: {})",
                 goalId, refutation.description(), refutation.refutedCriteria().size());
         return contradiction;
+    }
+
+    /** Whether one of {@code criteria} is about one of {@code endpoints}, whatever input it states for it. */
+    private static boolean namesAny(List<String> criteria, List<String> endpoints) {
+        return EndpointPaths.declaredIn(String.join("\n", criteria)).stream().anyMatch(e -> endpoints.contains(e.toString()));
     }
 
     /**

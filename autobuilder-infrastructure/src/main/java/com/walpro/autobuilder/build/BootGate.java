@@ -103,12 +103,22 @@ public class BootGate {
      * {@code criteriaObservedPassing} holds the acceptance criteria that were actually executed
      * against the running artifact and matched — never the ones that were skipped, unparsed or
      * left unobserved, which are about half of them in the field.
+     *
+     * <p>{@code failingApart} names the endpoints that fail when they are all that does: the artifact runs, no asked
+     * criterion is refuted, and none was kept from being judged by a request before it.
      */
     public record BootObservation(boolean launchedAndServed,
                                   List<String> criteriaObservedPassing,
                                   List<String> claimsObservedPassing,
                                   long criterionProbeMs,
-                                  Optional<ClaimRefutation> refutation) {
+                                  Optional<ClaimRefutation> refutation,
+                                  List<String> failingApart) {
+
+        public BootObservation(boolean launchedAndServed, List<String> criteriaObservedPassing,
+                               List<String> claimsObservedPassing, long criterionProbeMs,
+                               Optional<ClaimRefutation> refutation) {
+            this(launchedAndServed, criteriaObservedPassing, claimsObservedPassing, criterionProbeMs, refutation, List.of());
+        }
 
         public static BootObservation abstained() {
             return new BootObservation(false, List.of(), List.of(), 0L, Optional.empty());
@@ -213,7 +223,8 @@ public class BootGate {
     }
 
     private static BootObservation observationOf(VerificationCapability.Observed seen, Optional<ClaimRefutation> refutation) {
-        return new BootObservation(seen.serves(), seen.criteriaMet(), seen.claimsMet(), seen.askedMs(), refutation);
+        return new BootObservation(seen.serves(), seen.criteriaMet(), seen.claimsMet(), seen.askedMs(), refutation,
+                seen.failingApart());
     }
 
     private void recordLookAtPublishedTree(Path tree, BootObservation observation) {

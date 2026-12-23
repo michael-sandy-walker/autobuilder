@@ -83,6 +83,9 @@ class RunCycleTest {
     private LlmCircuitBreaker llmCircuitBreaker;
 
     @Mock
+    private com.walpro.autobuilder.build.TreeCompiler treeCompiler;
+
+    @Mock
     private com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
 
     @Mock
@@ -1024,6 +1027,22 @@ class RunCycleTest {
         CycleContextData stored = getStoredContext();
         assertThat(DerivedFacts.systemPaused(stored)).isTrue();
         assertThat(stored.goalExhaustedReason()).isEqualTo(com.walpro.autobuilder.core.engine.StopPolicy.UNANSWERABLE_HALT);
+    }
+
+    // --- T4-ME: nobody may verify a tree ---
+
+    @Test
+    void aWithdrawnVerifierPausesTheRunAfterTheCycle_theGoalNotExhausted() {
+        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
+        when(cycleExecutor.runCycle(any())).thenAnswer(inv -> CycleContextData.builder().build());
+        when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(treeCompiler.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
+
+        autobuilderService.tick();
+
+        CycleContextData stored = getStoredContext();
+        assertThat(stored.pausedReason()).isEqualTo(com.walpro.autobuilder.core.engine.StopPolicy.VERIFIER_WITHDRAWN);
+        assertThat(stored.goalExhaustedReason()).isNull();
     }
 
     // --- T4-EU: a closure refusal came back with no question left ---

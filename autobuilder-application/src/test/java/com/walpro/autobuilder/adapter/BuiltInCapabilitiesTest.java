@@ -101,6 +101,23 @@ class BuiltInCapabilitiesTest {
         assertThat(status("2")).isEqualTo(CapabilityStatus.ACTIVE);
     }
 
+    @Test
+    void theOperatorCanWithdrawABuiltInAndPutItBack() throws Exception {
+        var builtIns = new BuiltInCapabilities(kernel, List.of(new Planner("1")));
+        builtIns.install();
+        var reference = new Planner("1").descriptor().reference();
+        var capabilities = new JournalCandidateCapabilities(kernel, null, null, List.of());
+        capabilities.setBuiltIns(builtIns);
+        var runner = new AttemptRunner(kernel);
+
+        assertThat(capabilities.withdraw(reference, "trial")).isEmpty();
+        assertThat(runner.withheld(new Planner("1"))).hasValueSatisfying(why -> assertThat(why).contains("SUSPENDED"));
+
+        assertThat(capabilities.rollBackTo(reference, "trial over")).isEmpty();
+        assertThat(status("1")).isEqualTo(CapabilityStatus.ACTIVE);
+        assertThat(runner.withheld(new Planner("1"))).isEmpty();
+    }
+
     private CapabilityStatus status(String version) throws Exception {
         return kernel.view().state().capabilities().get(new Planner(version).descriptor().reference()).status();
     }

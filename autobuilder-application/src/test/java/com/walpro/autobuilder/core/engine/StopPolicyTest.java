@@ -27,8 +27,9 @@ class StopPolicyTest {
     private final GoalProgression progression = mock(GoalProgression.class);
     private final StuckLayer stuck = mock(StuckLayer.class);
     private final com.walpro.autobuilder.client.LlmCircuitBreaker breaker = mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class);
+    private final com.walpro.autobuilder.build.TreeCompiler compiler = mock(com.walpro.autobuilder.build.TreeCompiler.class);
     private final StopPolicy policy = new StopPolicy(
-            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck, breaker);
+            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck, breaker, compiler);
 
     private static final BuildOutcome BROKEN = new BuildOutcome(BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null);
 
@@ -82,6 +83,17 @@ class StopPolicyTest {
         policy.afterPlannerOutput(plannerAllSkipped());
         policy.afterPlannerOutput(plannerAllSkipped().toBuilder().merged(true).build());
         assertThat(policy.counters().consecutivePlannerEmptyOutputCycles()).isZero();
+    }
+
+    @Test
+    void aWithdrawnVerifierPausesWithoutGivingTheGoalUp_andOnlyWhileItIsWithdrawn() {
+        var context = CycleContextData.builder().cycleName("c").build();
+        when(compiler.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
+        assertThat(policy.verifierWithdrawn(context)).contains(new StopPolicy.Halt(StopPolicy.VERIFIER_WITHDRAWN, false, 1));
+        assertThat(policy.verifierWithdrawn(context.withPausedReason("user-pause"))).isEmpty();
+
+        when(compiler.withheld()).thenReturn(Optional.empty());
+        assertThat(policy.verifierWithdrawn(context)).isEmpty();
     }
 
     @Test
@@ -186,6 +198,7 @@ class StopPolicyTest {
         assertThat(policy.rewindsInsteadOfHalting("user-pause")).isFalse();
         assertThat(policy.rewindsInsteadOfHalting("diagnosis-request-unresolved")).isFalse();
         assertThat(policy.rewindsInsteadOfHalting(StopPolicy.UNANSWERABLE_HALT)).isFalse();
+        assertThat(policy.rewindsInsteadOfHalting(StopPolicy.VERIFIER_WITHDRAWN)).isFalse();
         assertThat(policy.rewindsInsteadOfHalting(StopPolicy.LLM_BREAKER_PAUSE_REASON)).isFalse();
         assertThat(policy.rewindsInsteadOfHalting(null)).isFalse();
     }

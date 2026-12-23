@@ -739,7 +739,7 @@ public class CycleCoordinator {
         // would be absent when the implementation arrived via a prior subgoal's deferred merge).
         context = promoteOnNoDiffOrRefuse(context);
 
-        // T1-EB, T1-EI, T6-U, T4-EU: the stop decisions taken after a cycle (StopPolicy judges, this applies).
+        // T1-EB, T1-EI, T4-ME, T6-U, T4-EU: the stop decisions taken after a cycle (StopPolicy judges, this applies).
         Optional<StopPolicy.Halt> deadlock = stopPolicy.afterBuildBlockedCycle(context);
         if (deadlock.isPresent()) context = halt(context, deadlock.get());
         if (stopPolicy.afterPlannerOutput(context) == StopPolicy.PlannerStall.VERIFY_BEFORE_HALT) {
@@ -755,6 +755,8 @@ public class CycleCoordinator {
                 context = halt(context, stopPolicy.plannerStallHalt());
             }
         }
+        Optional<StopPolicy.Halt> withdrawn = stopPolicy.verifierWithdrawn(context);
+        if (withdrawn.isPresent()) context = halt(context, withdrawn.get());
         Optional<StopPolicy.Halt> unanswerable = stopPolicy.unanswerableAtClosure(context);
         if (unanswerable.isPresent()) context = halt(context, unanswerable.get());
         Optional<StopPolicy.Halt> unresolved = stopPolicy.unresolvedDiagnosis(context);

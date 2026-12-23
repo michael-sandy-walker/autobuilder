@@ -168,11 +168,12 @@ public final class ClosureEvaluator {
 
     /**
      * The project may not be checked: someone withdrew the verifier in the project journal. That is no "could not be
-     * measured", which refuses nothing -- the check was taken away, and only its return lets the root close.
+     * measured", which refuses nothing -- the check was taken away, and only its return lets the root close. The run
+     * pauses on the withdrawal itself ({@code StopPolicy}), read from the journal, so it goes on once it is lifted.
      */
     private static Optional<ClosureVerdict.Refusal> uncheckable(String withheld) {
         return Optional.of(new ClosureVerdict.Refusal("T4-ME", "the project cannot be checked before it closes: " + withheld,
-                null, List.of(), ClosureVerdict.Recording.UNANSWERABLE));
+                null, List.of()));
     }
 
     /**

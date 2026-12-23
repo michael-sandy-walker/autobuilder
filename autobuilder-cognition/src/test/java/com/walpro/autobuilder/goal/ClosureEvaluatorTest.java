@@ -150,19 +150,19 @@ class ClosureEvaluatorTest {
 
     /** T4-ME step 3 (the user, 2026-12-23): a check someone took away is not one that could not be made. */
     @Test
-    void aVerifierWithdrawnInTheJournalHoldsTheRootOpen_andTellsTheRunNothingInItHelps() {
+    void aVerifierWithdrawnInTheJournalHoldsTheRootOpen_andRaisesNoWork() {
         when(packageGate.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
 
         var refusal = evaluator.packaging(on(NO_TESTS_ASKED)).orElseThrow();
 
         assertThat(refusal.failure()).contains("REVOKED");
         assertThat(refusal.repair()).as("no work in the run brings the check back").isNull();
-        assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
+        assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.RECORDED);
         verify(packageGate, never()).observePackageable(any());
 
         when(testRunGate.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
         assertThat(evaluator.tests(on(NO_TESTS_ASKED)).orElseThrow().recording())
-                .isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
+                .isEqualTo(ClosureVerdict.Recording.RECORDED);
         verify(testRunGate, never()).runForClosure(any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 

@@ -17,6 +17,7 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityStatus;
 import com.walpro.autobuilder.kernel.domain.capability.RegisteredCapability;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityCertified;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered;
@@ -80,6 +81,11 @@ public final class BuiltInCapabilities {
                     scopedId(project.projectId(), "command", "install-built-ins:" + snapshot.revision()), effects);
             return null;
         });
+    }
+
+    /** Whether this build carries exactly that version. */
+    boolean contains(CapabilityReference reference) {
+        return builtIns.stream().anyMatch(builtIn -> builtIn.descriptor().reference().equals(reference));
     }
 
     private static List<DomainEvent> replaceEarlierVersions(KernelSnapshot snapshot, Capability<?, ?> builtIn) {

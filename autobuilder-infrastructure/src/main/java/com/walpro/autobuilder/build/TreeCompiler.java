@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
+import java.util.Optional;
 
 /**
  * T4-ME: whether a tree compiles, asked of the verifier for the compile probe and the merge. Its answer is given as the
@@ -47,6 +48,11 @@ public class TreeCompiler {
     /** False when builds are switched off; every compile is then {@code SKIPPED}. */
     public boolean isEnabled() {
         return builds.isEnabled();
+    }
+
+    /** Why the project journal does not let trees be compiled, as after a revocation; empty when it does, or builds are off. */
+    public Optional<String> withheld() {
+        return isEnabled() ? verification.withheld() : Optional.empty();
     }
 
     /** Whether {@code tree} compiles, to choose the next step: recorded nowhere. */

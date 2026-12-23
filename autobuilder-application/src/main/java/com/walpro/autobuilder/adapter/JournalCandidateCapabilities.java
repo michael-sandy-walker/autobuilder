@@ -66,6 +66,11 @@ public final class JournalCandidateCapabilities {
     private final ProviderJars jars;
     private final AttemptRunner attempts;
 
+    /** Autobuilder's own capabilities of every kind, which the operator can withdraw and so must be able to restore. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private BuiltInCapabilities builtIns;
+
     /**
      * @param providers the candidate providers in the application; {@code builtIn} among them is Autobuilder's own,
      *                  which {@link BuiltInCapabilities} installs and the host asks last, the others need registration, certification and
@@ -166,11 +171,12 @@ public final class JournalCandidateCapabilities {
     }
 
     /**
-     * Puts a withdrawn or superseded version back into selection; the version selected until now steps aside. Its jar
-     * must still be in the capabilities folder, or nothing could be selected.
+     * Puts a withdrawn or superseded version back into selection; the version selected until now steps aside. It
+     * must still be here -- built into this Autobuilder, or its jar in the capabilities folder -- or nothing could be
+     * selected.
      */
     public Optional<String> rollBackTo(CapabilityReference reference, String rationale) throws IOException {
-        if (jars.of(reference).isEmpty() && providers.stream().noneMatch(p -> p.descriptor().reference().equals(reference))) {
+        if ((builtIns == null || !builtIns.contains(reference)) && jars.of(reference).isEmpty() && providers.stream().noneMatch(p -> p.descriptor().reference().equals(reference))) {
             return Optional.of("the jar of this version is not in the capabilities folder");
         }
         return decide(reference, CapabilityCommandHandlers.PROMOTE, metadata ->

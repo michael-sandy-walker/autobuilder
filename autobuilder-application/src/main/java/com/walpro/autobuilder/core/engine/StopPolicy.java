@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.build.TreeCompiler;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.core.service.RunSettings;
 import com.walpro.autobuilder.core.stuck.StuckLayer;
@@ -31,6 +32,9 @@ public class StopPolicy {
     /** The halt reason when only a requirement no kept test answers stands between the root and closure (T6-U). */
     public static final String UNANSWERABLE_HALT = "requirement-no-test-answers";
 
+    /** The pause reason while the project journal lets nobody verify a tree (T4-ME). */
+    public static final String VERIFIER_WITHDRAWN = "verifier-withdrawn";
+
     /** T1-FL: the pause reason reserved for breaker-caused pauses; only these resume when its cooldown ends. */
     public static final String LLM_BREAKER_PAUSE_REASON = "llm-circuit-breaker";
 
@@ -41,6 +45,7 @@ public class StopPolicy {
     private final GoalProgression goalProgression;
     private final StuckLayer stuckLayer;
     private final LlmCircuitBreaker llmCircuitBreaker;
+    private final TreeCompiler compiler;
 
     /** T1-EB: consecutive cycles without any work while the build is broken. */
     private int consecutiveZeroWorkCycles;
@@ -75,11 +80,12 @@ public class StopPolicy {
     public static final String NULL_SUBGOAL_HALT = "null-subgoal-halt";
 
     public StopPolicy(RunSettings settings, GoalProgression goalProgression, StuckLayer stuckLayer,
-                      LlmCircuitBreaker llmCircuitBreaker) {
+                      LlmCircuitBreaker llmCircuitBreaker, TreeCompiler compiler) {
         this.settings = settings;
         this.goalProgression = goalProgression;
         this.stuckLayer = stuckLayer;
         this.llmCircuitBreaker = llmCircuitBreaker;
+        this.compiler = compiler;
     }
 
     /**
@@ -163,6 +169,21 @@ public class StopPolicy {
         log.error("T1-EI: planner-output truncation — {} consecutive empty-output cycles; verify-before-pause found nothing to promote. Pausing for review.",
                 consecutivePlannerEmptyOutputCycles);
         return new Halt("planner-output-truncated", true, consecutivePlannerEmptyOutputCycles);
+    }
+
+    /**
+     * T4-ME: someone withdrew the verifier in the project journal. No change can be built, merged or closed on until it
+     * is allowed again, so the run pauses at once and says why, instead of leaving merge after merge for a retry. The
+     * goal is not exhausted: with a verifier the journal allows, the run goes on where it stood. Not when the cycle
+     * already pauses or exhausts the goal for another reason.
+     */
+    public Optional<Halt> verifierWithdrawn(CycleContextData context) {
+        if (context.pausedReason() != null || context.goalExhaustedReason() != null) return Optional.empty();
+        Optional<String> withheld = compiler.withheld();
+        if (withheld.isEmpty()) return Optional.empty();
+        log.error("T4-ME: nothing can be verified: {}. No change can be merged and no goal closed. Pausing for review.",
+                withheld.get());
+        return Optional.of(new Halt(VERIFIER_WITHDRAWN, false, 1));
     }
 
     /**
@@ -343,7 +364,7 @@ public class StopPolicy {
      * T1-GP: the halts a rewind may answer -- the loop's own judgement that the path it is on is bad. Every other
      * pause is left alone: a person asked the loop to stop ({@code user-pause}, {@code user-edit}), the loop asked a
      * person ({@code diagnosis-request-unresolved}, T4-EU; {@code requirement-no-test-answers}, T6-U, where a different
-     * path meets the same frozen tests), or it waits for the model endpoint ({@code llm-circuit-breaker}).
+     * path meets the same frozen tests; {@code verifier-withdrawn}, T4-ME), or it waits for the model endpoint ({@code llm-circuit-breaker}).
      *
      * <p>An allow-list, not a deny-list, because the deny-list failed the dangerous way: T4-EU's reason was minted in
      * another class and never added, so its escalations were rewound three times of four ({@code data/gradient},

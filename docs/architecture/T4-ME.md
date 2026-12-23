@@ -170,7 +170,7 @@ proposal was made.
 2. The contract and the built-in, its prompts compared text for text with today's.
 3. The guard as the host; a scripted reviewer in a test; the suite and a field run.
 
-## The goal equivalence contract (draft, 2026-12-23, for the user's review; nothing built)
+## The goal equivalence contract (2026-12-23, G1-G4 accepted by the user; to be built after investigation)
 
 One question: which of these work items, if any, is this one? Asked in two places with two prompts: `GoalAdoptionService`
 within a project's plan, and `InputComparison.sameGoal` when another project's goals are brought in.
@@ -198,6 +198,56 @@ swapped before a fold, remembering a pair refused that way, the calls allowed pe
   still reads it and gives no match under today's limit of 0.7.
 - **G4: an attempt or a look.** *Recommended:* an attempt inside a run, because a fold retires a goal; a look at an input,
   which has its own record and the operator's review.
+
+## The investigation contract (draft, 2026-12-23, for the user's review; nothing built)
+
+One question: what do these logs or files say about this? Answered today by `LogInvestigator`: a model sees neither
+whole, it looks with one probe at a time (search, read, count in a log; list, find, open in a project) until it answers
+or its probes run out. Seven callers: evolution's one question on a retry (`LogConsultation`), the lines a returning
+refusal is about (`EvidenceReader`), another project read for reference (`ReferenceConsultation`) or for what to bring
+over (`CapabilityDiscovery`), reverse engineering (`ClaimProposer`), and Autobuilder's own tickets (`DraftChecker`,
+`TicketInvestigator`).
+
+**How it is used** (64 archived runs since 2026-12-07): evolution asked 115 questions, in 36 of the runs, every one
+answered; median 21 seconds, 44 minutes in all. A returning refusal had its lines read 8 times.
+
+- **72 of the 115 ask only what named files contain now**, 33 that and what happened, 10 only what happened (sorted by their
+  words). The evolution prompt shows whole only the files its subgoal names; the questions are for the others.
+- **66 used all eight probes.** An open shows 60 lines, and one question often names several files.
+- What comes back is the file as the model typed it again. Whether it is typed right has not been measured: the results
+  of the probes are not kept, only the probes.
+
+**The request:** the question; the sources, each a named log with its lines or a project's folder, to be read and never
+written; how many probes; and, when an earlier answer was objected to, that investigation and the objection.
+
+**The answer:** the answer in words, the places it rests on (a source and its lines) as data, every probe with its result, and
+what was read; or "no answer" with why and the probes made.
+
+**What stays with the host:** the offer to ask and the one question allowed, which sources there are, checking an answer
+against them, and what the answer is used for. **What moves behind the contract:** the instructions, the probes and the
+conversation.
+
+**Attempts**, as decided for the inventory: evolution's question is part of evolution's attempt; the reading for a returning
+refusal, which the host starts, is one of its own. The callers outside a cycle ask through the contract unrecorded, until
+their own ticket moves them.
+
+### Decisions
+
+- **I1: an answer that is objected to.** The ticket checks today object inside the running conversation, through a function
+  handed to the investigator. *Recommended:* the host asks again, with the earlier investigation and the objection in the
+  request. A contract is then data in both directions, and any investigator can go on from it.
+- **I2: the places as data.** Today a caller that wants them reads them out of the answer's prose (`EvidenceReader`).
+  *Recommended:* the contract has them; the built-in fills them from the prose the same way at first.
+- **I3: files typed again by a model.** *Recommended:* a step of its own after the contract, measured first: keep the probe
+  results, compare what the answer says a file contains with the file. If it differs, or for the time alone, the host puts
+  the exact text of the named files into the answer and the model answers the rest. It changes what evolution reads, so
+  not together with a move that is to change nothing.
+
+### Steps
+
+1. The contract; the built-in behind it, its conversations compared text for text on recorded questions.
+2. The seven callers on it; a scripted investigator in a test.
+3. The suite and a field run in which evolution asks. Then I3.
 
 ## Dependencies
 
@@ -287,4 +337,5 @@ swapped before a fold, remembering a pair refused that way, the calls allowed pe
   prompts recorded today come out word for word the same. Suite 5,175, one failure (a document named the replaced class),
   corrected and that check rerun. Field run `2026-12-23_17-19-34`: GOAL_FULFILLED, 23/23, 11 cycles; 9 reviews, all attempts,
   all "within"; again the planner did not move on while a proposal waited.
-- 2026-12-23: the goal equivalence contract drafted for review.
+- 2026-12-23: the goal equivalence contract drafted; the user accepted G1-G4, so investigation comes first. Its contract
+  drafted for review.

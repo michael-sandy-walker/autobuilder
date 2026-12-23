@@ -927,7 +927,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("semantic-target", "Loan service business logic valid text", false, "root");
         service.goalEntity("orphan").getMetadata().put(GoalWorkingState.MERGES, 1);
 
-        when(adoption.findAdoptiveParent(argThat(g -> g != null && g.getId().equals("orphan")), anyList()))
+        when(adoption.findAdoptiveParent(any(), argThat(g -> g != null && g.getId().equals("orphan")), anyList()))
                 .thenReturn(java.util.Optional.of(service.goalEntity("semantic-target")));
 
         Progression.of(service).markGoalGivenUp("dying-parent");
@@ -941,7 +941,7 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_T4AJ_reviewerEmpty_fallsBackToStructuralAncestor() {
         var adoption = mock(GoalAdoptionService.class);
-        when(adoption.findAdoptiveParent(any(), anyList())).thenReturn(java.util.Optional.empty());
+        when(adoption.findAdoptiveParent(any(), any(), anyList())).thenReturn(java.util.Optional.empty());
         service.setGoalAdoptionService(adoption);
 
         Commands.of(service).resetInitialGoal("root", "Root");

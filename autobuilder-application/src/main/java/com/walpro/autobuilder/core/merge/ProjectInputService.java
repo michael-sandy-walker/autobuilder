@@ -128,6 +128,10 @@ public class ProjectInputService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
+    /** Whether a goal brought in is one the project already has. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.walpro.autobuilder.goal.GoalAdoptionService goalEquivalence;
+
     public ProjectInputService(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,
                                InputComparison comparison) {
@@ -743,7 +747,7 @@ public class ProjectInputService {
             JsonNode tree = kept.get("tree");
             String sourceRoot = tree == null ? null : tree.path("metadata").path("sourceGoalId").asText(null);
             purposeService.linkInput(inputId, goalId, sourceRoot);
-            if (tree != null) new GoalUnifier(goalTree, purposeService, goalCommands, progression, comparison, purposeService.specification(), inputId).unify(tree, goalId);
+            if (tree != null) new GoalUnifier(goalTree, purposeService, goalCommands, progression, goalEquivalence, purposeService.specification(), inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
                     int at = line.indexOf(WORK_CONFLICT);

@@ -63,14 +63,15 @@ class BuiltInCapabilitiesTest {
                 new BuiltInVerifier("package", "", mock(BuildExecutor.class), null, null),
                 new com.walpro.autobuilder.agent.evaluation.BuiltInCriteriaJudge(model),
                 new com.walpro.autobuilder.analysis.scope.BuiltInScopeReviewer(model, invoker),
-                new com.walpro.autobuilder.investigate.BuiltInInvestigator(model));
+                new com.walpro.autobuilder.investigate.BuiltInInvestigator(model),
+                new com.walpro.autobuilder.goal.BuiltInGoalEquivalence(model));
 
         new BuiltInCapabilities(kernel, builtIns).install();
 
         var state = kernel.view().state();
         assertThat(state.capabilities().values()).extracting(c -> c.descriptor().id().value().name())
                 .containsExactlyInAnyOrder("planner", "evolution", "evaluation", "merge", "interpretation", "verification",
-                        "criteria-judgement", "scope-review", "investigation");
+                        "criteria-judgement", "scope-review", "investigation", "goal-equivalence");
         assertThat(state.capabilities().values()).allSatisfy(capability -> {
             assertThat(capability.eligibleAt(Instant.now())).isTrue();
             assertThat(capability.descriptor().verification()).contains(VerificationProcedure.CONTRACT_TEST);

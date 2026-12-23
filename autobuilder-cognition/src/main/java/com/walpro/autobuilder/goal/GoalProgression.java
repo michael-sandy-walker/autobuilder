@@ -1476,7 +1476,7 @@ public class GoalProgression {
                 .filter(g -> !tree.isDescendantOf(g, child.getId()))
                 .toList();
         if (candidates.isEmpty()) return null;
-        return goalAdoptionService.findAdoptiveParent(child, candidates)
+        return goalAdoptionService.findAdoptiveParent(closing(child), child, candidates)
                 .map(GoalEntity::getId)
                 .orElse(null);
     }

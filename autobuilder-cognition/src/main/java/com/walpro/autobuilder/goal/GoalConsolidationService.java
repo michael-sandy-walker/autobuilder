@@ -61,7 +61,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
  * excluded — a decomposition child names a slice of its parent's work by design, and BUILD_FIX
  * descriptions are diagnostic-shaped, owned by the injector's own dedup.
  *
- * <p>Fallback invariant: reviewer unavailable, LLM failure, or below-threshold confidence —
+ * <p>Fallback invariant: reviewer unavailable, or no usable answer —
  * the pass no-ops and the tree is left as-is. Correctness never depends on consolidation.
  */
 @Slf4j
@@ -225,14 +225,14 @@ public class GoalConsolidationService implements CheckpointableState {
             if (candidates.isEmpty()) continue;
 
             callsLeft--;
-            Optional<GoalAdoptionService.ReviewedMatch> match =
-                    goalAdoptionService.findEquivalent(subject, candidates, unconfirmedPairs);
+            Optional<GoalEntity> match =
+                    goalAdoptionService.findEquivalent(scope(cycleId, subject), subject, candidates, unconfirmedPairs);
             if (match.isEmpty()) continue;
 
-            GoalEntity matched = match.get().goal();
+            GoalEntity matched = match.get();
             GoalEntity keptGoal = chooseGoalToKeep(subject, matched);
             GoalEntity duplicate = keptGoal == subject ? matched : subject;
-            fold(cycleId, keptGoal, duplicate, match.get().confidence(), "active-duplicate");
+            fold(cycleId, keptGoal, duplicate, "active-duplicate");
             foldedIds.add(duplicate.getId());
             foldParticipants.add(duplicate.getId());
             foldParticipants.add(keptGoal.getId());
@@ -257,11 +257,11 @@ public class GoalConsolidationService implements CheckpointableState {
             if (candidates.isEmpty()) continue;
 
             callsLeft--;
-            Optional<GoalAdoptionService.ReviewedMatch> match =
-                    goalAdoptionService.findEquivalent(givenUp, candidates, unconfirmedPairs);
+            Optional<GoalEntity> match =
+                    goalAdoptionService.findEquivalent(scope(cycleId, givenUp), givenUp, candidates, unconfirmedPairs);
             if (match.isEmpty()) continue;
 
-            GoalEntity keptGoal = match.get().goal();
+            GoalEntity keptGoal = match.get();
             // Criteria are carried onto a COMPLETED kept goal too, not only an ACTIVE one. The
             // old rule assumed a COMPLETED goal had already banked its criteria as the work that
             // made it equivalent — sound when the completion is real, and false exactly when the
@@ -281,7 +281,7 @@ public class GoalConsolidationService implements CheckpointableState {
             // the work, verification finds the carried criteria met and nothing reopens; if it did
             // not, they are unmet against current code and the goal goes back to the ladder. The
             // existing one-reopen-per-goal bound still limits oscillation.
-            fold(cycleId, keptGoal, givenUp, match.get().confidence(), "given-up-covered");
+            fold(cycleId, keptGoal, givenUp, "given-up-covered");
             foldParticipants.add(givenUp.getId());
             foldParticipants.add(keptGoal.getId());
         }
@@ -339,22 +339,28 @@ public class GoalConsolidationService implements CheckpointableState {
         return mergesB > mergesA ? b : a;
     }
 
-    private void fold(String cycleId, GoalEntity keptGoal, GoalEntity subsumedGoal, double confidence,
-                      String kind) {
+    /** What a comparison is made for: the goal compared, else the root above it. */
+    private com.walpro.autobuilder.port.CapabilityRunner.Scope scope(String cycleId, GoalEntity goal) {
+        GoalEntity root = goalTree.rootGoalEntity();
+        return new com.walpro.autobuilder.port.CapabilityRunner.Scope(cycleId,
+                root == null ? List.of(goal.getId()) : List.of(goal.getId(), root.getId()));
+    }
+
+    private void fold(String cycleId, GoalEntity keptGoal, GoalEntity subsumedGoal, String kind) {
         int criteriaCarried = carryCriteria(subsumedGoal, keptGoal);
         carryMergeCount(subsumedGoal, keptGoal);
         goalProgression.transitionGoal(
                 subsumedGoal.getId(),
                 GoalStatus.SUBSUMED,
-                "consolidated: same work as " + keptGoal.getId() + " (reviewer confidence " + confidence + ")",
+                "consolidated: same work as " + keptGoal.getId(),
                 SubsumptionReason.COVERED);
-        log.info("T4-AJ Part B: folded [{}] '{}' into [{}] '{}' (kind={}, confidence={}, criteriaCarried={})",
+        log.info("T4-AJ Part B: folded [{}] '{}' into [{}] '{}' (kind={}, criteriaCarried={})",
                 subsumedGoal.getId(), truncate(subsumedGoal.getDescription()), keptGoal.getId(),
-                truncate(keptGoal.getDescription()), kind, confidence, criteriaCarried);
+                truncate(keptGoal.getDescription()), kind, criteriaCarried);
         if (behaviourLogger != null) {
             try {
                 behaviourLogger.goalConsolidation(cycleId, keptGoal.getId(), subsumedGoal.getId(),
-                        confidence, kind, criteriaCarried);
+                        kind, criteriaCarried);
             } catch (Exception e) {
                 log.debug("T4-AJ Part B: goal_consolidation emit failed: {}", e.getMessage());
             }

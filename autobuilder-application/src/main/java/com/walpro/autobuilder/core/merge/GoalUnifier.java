@@ -15,7 +15,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EG slice 4: a kept import's goals join the project's ONE tree -- its own root is not copied (the user filed it:
  * "the graph is just patch-work, connected by an import node; root nodes are now duplicate").
@@ -42,18 +41,18 @@ final class GoalUnifier {
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
-    private final InputComparison comparison;
+    private final com.walpro.autobuilder.goal.GoalAdoptionService equivalence;
     private final String specification;
     private final String inputId;
     private int unified, added, skipped, asked;
 
-    GoalUnifier(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
+    GoalUnifier(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression goalProgression, com.walpro.autobuilder.goal.GoalAdoptionService equivalence,
                 String specification, String inputId) {
         this.goalTree = goalTree;
         this.purposeService = purposeService;
         this.goalCommands = goalCommands;
         this.goalProgression = goalProgression;
-        this.comparison = comparison;
+        this.equivalence = equivalence;
         this.specification = specification == null ? "" : specification;
         this.inputId = inputId;
     }
@@ -137,20 +136,15 @@ final class GoalUnifier {
         List<GoalView> candidates = close.entrySet().stream()
                 .sorted(Map.Entry.<GoalView, Double>comparingByValue(Comparator.reverseOrder()))
                 .limit(MODEL_CANDIDATES).map(Map.Entry::getKey).toList();
-        String theirsText = withCriteria(description, criteria);
+        var theirs = new com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Item("brought", description, criteria);
         for (GoalView g : candidates) {
             asked++;
-            if (comparison.sameGoal(specification, withCriteria(g.getDescription(), criteriaOf(g)), theirsText)) {
+            if (equivalence.sameWork(specification, new com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Item(
+                    g.getId(), g.getDescription(), criteriaOf(g)), theirs)) {
                 return new Match(g, "model");
             }
         }
         return null;
-    }
-
-    private static String withCriteria(String description, List<String> criteria) {
-        StringBuilder out = new StringBuilder(description);
-        for (String c : criteria) out.append("\n  - ").append(c);
-        return out.toString();
     }
 
     private static int count(JsonNode node) {

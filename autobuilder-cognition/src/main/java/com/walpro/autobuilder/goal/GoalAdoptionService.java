@@ -1,20 +1,18 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.port.ModelPort;
-
-import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.port.Message;
-import lombok.RequiredArgsConstructor;
+import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability;
+import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Item;
+import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Match;
+import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Relation;
+import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability.Request;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
 /**
@@ -25,7 +23,7 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
  * duplicates scored below threshold while a genuinely distinct pair scored above it).
  *
  * <p>Cost-bounding: callers never get pairwise N×N LLM calls — all candidates go to the LLM in
- * <b>one</b> call that picks a match (or NONE) with a confidence. The candidate list is ordered
+ * <b>one</b> call that picks a match (or NONE). The candidate list is ordered
  * by the cheap string metric ({@link GoalSimilarityService#similarity}) but deliberately not
  * truncated to a fixed size: the metric is measured-unreliable at ranking same-work-vs-similar-words
  * (2026-06-04), so a head-cut could drop the true match while keeping lexical noise. Callers bound
@@ -41,38 +39,35 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
  * subject. Stricter question than adoption: a sub-task or prerequisite belongs together with its
  * parent but is not the same work and must not be folded.
  *
- * <p>Fallback invariant: on any LLM failure, parse failure, or below-threshold confidence this
+ * <p>Fallback invariant: when the comparison gives no usable answer this
  * returns {@link Optional#empty()} — correctness never depends on the reviewer.
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class GoalAdoptionService {
 
-    /** Minimum LLM-reported confidence for a match to be acted on. */
-    static final double CONFIDENCE_THRESHOLD = 0.7;
-
-    private static final Pattern MATCH_LINE = Pattern.compile("(?im)^\\s*Match:\\s*(NONE|\\d+)\\s*$");
-    private static final Pattern CONFIDENCE_LINE = Pattern.compile("(?im)^\\s*Confidence:\\s*([0-9]*\\.?[0-9]+)\\s*$");
-
-    private static final String SYSTEM_PROMPT = """
-            You assess whether two software work-item descriptions name the same piece of work or logically belong together.
-            Base the answer on what code the work would touch and what behaviour it delivers, not on surface wording.
-            Answer strictly in the requested format with no extra commentary.
-            """;
-
-    private final ModelPort llmClient;
+    private final GoalEquivalenceCapability equivalence;
+    private final CapabilityRunner runner;
     private final GoalSimilarityService goalSimilarityService;
 
-    /** A reviewer match together with the confidence the LLM reported for it. */
-    public record ReviewedMatch(GoalEntity goal, double confidence) {}
+    public GoalAdoptionService(GoalEquivalenceCapability equivalence, CapabilityRunner runner,
+                               GoalSimilarityService goalSimilarityService) {
+        if (!equivalence.descriptor().contracts().contains(GoalEquivalenceCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Goal comparison " + equivalence.descriptor().reference()
+                    + " does not answer the goal equivalence contract " + GoalEquivalenceCapability.CONTRACT);
+        }
+        this.equivalence = equivalence;
+        this.runner = runner;
+        this.goalSimilarityService = goalSimilarityService;
+    }
 
     /**
      * Picks the ACTIVE candidate the orphan's work logically belongs with, or empty when none
      * qualifies. One LLM call against the similarity-ordered candidate list.
      */
-    public Optional<GoalEntity> findAdoptiveParent(GoalEntity orphan, List<GoalEntity> activeCandidates) {
-        return review(orphan, activeCandidates, this::buildPrompt).map(ReviewedMatch::goal);
+    public Optional<GoalEntity> findAdoptiveParent(CapabilityRunner.Scope scope, GoalEntity orphan,
+                                                   List<GoalEntity> activeCandidates) {
+        return review(scope, orphan, activeCandidates, Relation.BELONGS_TO);
     }
 
     /**
@@ -86,8 +81,8 @@ public class GoalAdoptionService {
      * a proposed match is confirmed by one focused pair review with the roles swapped; disagreement
      * means no fold. Two LLM calls per <i>proposed</i> match (callers' per-pass budgets bound it).
      */
-    public Optional<ReviewedMatch> findEquivalent(GoalEntity subject, List<GoalEntity> candidates) {
-        return findEquivalent(subject, candidates, new java.util.HashSet<>());
+    public Optional<GoalEntity> findEquivalent(CapabilityRunner.Scope scope, GoalEntity subject, List<GoalEntity> candidates) {
+        return findEquivalent(scope, subject, candidates, new java.util.HashSet<>());
     }
 
     /**
@@ -98,20 +93,19 @@ public class GoalAdoptionService {
      * 21:55-21:59: one pair re-reviewed 5x across both orderings), exhausting the caller's call
      * budget before new pairs were ever reviewed.
      */
-    public Optional<ReviewedMatch> findEquivalent(GoalEntity subject, List<GoalEntity> candidates,
-                                                  java.util.Set<String> unconfirmedPairs) {
+    public Optional<GoalEntity> findEquivalent(CapabilityRunner.Scope scope, GoalEntity subject, List<GoalEntity> candidates,
+                                               java.util.Set<String> unconfirmedPairs) {
         List<GoalEntity> notYetRefused = candidates == null ? List.of() : candidates.stream()
                 .filter(c -> c != null && !unconfirmedPairs.contains(pairKey(subject, c)))
                 .toList();
-        Optional<ReviewedMatch> proposed = review(subject, notYetRefused, this::buildEquivalencePrompt);
+        Optional<GoalEntity> proposed = review(scope, subject, notYetRefused, Relation.SAME_WORK);
         if (proposed.isEmpty()) return proposed;
 
-        Optional<ReviewedMatch> reverse = review(proposed.get().goal(), List.of(subject),
-                this::buildEquivalencePrompt);
+        Optional<GoalEntity> reverse = review(scope, proposed.get(), List.of(subject), Relation.SAME_WORK);
         if (reverse.isEmpty()) {
             log.info("T4-AJ: match {} <-> {} not confirmed under role swap — no fold",
-                    subject.getId(), proposed.get().goal().getId());
-            unconfirmedPairs.add(pairKey(subject, proposed.get().goal()));
+                    subject.getId(), proposed.get().getId());
+            unconfirmedPairs.add(pairKey(subject, proposed.get()));
             return Optional.empty();
         }
         return proposed;
@@ -124,8 +118,18 @@ public class GoalAdoptionService {
                 : b.getId() + "|" + a.getId();
     }
 
-    private Optional<ReviewedMatch> review(GoalEntity subject, List<GoalEntity> candidates,
-                                           java.util.function.BiFunction<GoalEntity, List<GoalEntity>, String> prompt) {
+    /**
+     * T4-EG: whether two goals, one from each of two projects that are for {@code purpose}, are the same work. Asked only
+     * for a pair structure could not settle. Recorded nowhere: an input has its own record, and the operator's review.
+     */
+    public boolean sameWork(String purpose, Item ours, Item theirs) {
+        if (runner.withheld(equivalence).isPresent()) return false;
+        var request = new Request(theirs, List.of(ours), Relation.SAME_WORK, purpose, "project-input");
+        return matched(CapabilityRunner.unrecorded(), new CapabilityRunner.Scope("project-input", List.of()), request).isPresent();
+    }
+
+    private Optional<GoalEntity> review(CapabilityRunner.Scope scope, GoalEntity subject, List<GoalEntity> candidates,
+                                        Relation relation) {
         if (subject == null || subject.getDescription() == null
                 || candidates == null || candidates.isEmpty()) {
             return Optional.empty();
@@ -138,112 +142,27 @@ public class GoalAdoptionService {
                         .reversed())
                 .toList();
         if (rankedCandidates.isEmpty()) return Optional.empty();
+        var request = new Request(itemOf(subject), rankedCandidates.stream().map(GoalAdoptionService::itemOf).toList(),
+                relation, null, scope.cycle());
+        return matched(runner, scope, request)
+                .flatMap(id -> rankedCandidates.stream().filter(c -> c.getId().equals(id)).findFirst());
+    }
 
-        try {
-            List<Message> messages = List.of(
-                    new Message("system", SYSTEM_PROMPT),
-                    new Message("user", prompt.apply(subject, rankedCandidates)));
-            ResponseEntity<ChatResponse> response;
-            try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("goal-adoption")) {
-                response = llmClient.ask(messages);
+    /** The id of the match; anything but one -- none, no usable answer, no answer -- is no match. */
+    private Optional<String> matched(CapabilityRunner asked, CapabilityRunner.Scope scope, Request request) {
+        return switch (asked.run(equivalence, request, scope, answer -> !(answer instanceof GoalEquivalenceCapability.Unusable))) {
+            case CapabilityResult.Success<GoalEquivalenceCapability.Answer> success ->
+                    success.output() instanceof Match match ? Optional.of(match.id()) : Optional.empty();
+            case CapabilityResult.Failure<GoalEquivalenceCapability.Answer> failure -> {
+                log.warn("T4-AJ: the goals were not compared: {}", failure.explanation());
+                yield Optional.empty();
             }
-            if (response.getBody() == null || response.getBody().getFirstContent() == null) {
-                log.warn("T4-AJ: empty LLM response — no match");
-                return Optional.empty();
-            }
-            return parseMatchResponse(response.getBody().getFirstContent(), rankedCandidates);
-        } catch (Exception e) {
-            log.warn("T4-AJ: reviewer LLM call failed ({}) — no match", e.getMessage());
-            return Optional.empty();
-        }
+        };
     }
 
-    private String buildPrompt(GoalEntity orphan, List<GoalEntity> rankedCandidates) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("ORPHANED WORK ITEM (its parent was retired; it carries merged work):\n");
-        sb.append(orphan.getDescription()).append("\n\n");
-        sb.append("CANDIDATE WORK ITEMS (active elsewhere in the plan):\n");
-        for (int i = 0; i < rankedCandidates.size(); i++) {
-            sb.append(i + 1).append(". ").append(rankedCandidates.get(i).getDescription()).append("\n");
-        }
-        sb.append("""
-
-                Which candidate (if any) does the orphan logically belong with — the same piece of work, or a direct sub-task of it?
-                Respond with exactly two lines:
-                Match: <candidate number, or NONE>
-                Confidence: <0.0-1.0>
-                """);
-        return sb.toString();
-    }
-
-    private String buildEquivalencePrompt(GoalEntity subject, List<GoalEntity> rankedCandidates) {
-        // First field run (2026-06-11 02:08) produced description-only false positives at 0.85-0.95
-        // confidence on same-file-different-rule pairs ("bookId 404" folded into "memberId 404").
-        // Acceptance criteria separate such pairs crisply, so they go into the prompt.
-        StringBuilder sb = new StringBuilder();
-        sb.append("WORK ITEM UNDER REVIEW:\n");
-        sb.append(subject.getDescription()).append("\n");
-        appendCriteria(sb, subject);
-        sb.append("\nOTHER WORK ITEMS IN THE SAME PLAN:\n");
-        for (int i = 0; i < rankedCandidates.size(); i++) {
-            sb.append(i + 1).append(". ").append(rankedCandidates.get(i).getDescription()).append("\n");
-            appendCriteria(sb, rankedCandidates.get(i));
-        }
-        sb.append("""
-
-                Which other item (if any) names the SAME piece of work, such that completing one makes the other redundant?
-                Items whose acceptance criteria check different rules, different fields, or different endpoints are NOT the same work.
-                A sub-task, prerequisite, or component of an item is NOT the same work — answer NONE for those.
-                Respond with exactly two lines:
-                Match: <item number, or NONE>
-                Confidence: <0.0-1.0>
-                """);
-        return sb.toString();
-    }
-
-    /** Renders all acceptance criteria as indented bullet lines, untruncated. Every criterion —
-     *  and every part of one — can be what distinguishes two near-identical goals. Cost stays
-     *  bounded by call budgets, not by hiding observations. */
-    private static void appendCriteria(StringBuilder sb, GoalEntity goal) {
-        if (goal.getMetadata() == null) return;
-        Object raw = goal.getAcceptanceCriteria();
-        if (!(raw instanceof List<?> l) || l.isEmpty()) return;
-        for (Object o : l) {
-            if (!(o instanceof String c) || c.isBlank()) continue;
-            sb.append("   - ").append(c).append("\n");
-        }
-    }
-
-    /** Parses {@code Match:}/{@code Confidence:} lines; empty on NONE, malformed, or low confidence. */
-    Optional<ReviewedMatch> parseMatchResponse(String raw, List<GoalEntity> rankedCandidates) {
-        if (raw == null || raw.isBlank()) return Optional.empty();
-
-        Matcher match = MATCH_LINE.matcher(raw);
-        Matcher conf = CONFIDENCE_LINE.matcher(raw);
-        if (!match.find() || !conf.find()) {
-            log.warn("T4-AJ: malformed reviewer response — no adoptive parent. Raw: {}",
-                    raw.length() > 200 ? raw.substring(0, 200) : raw);
-            return Optional.empty();
-        }
-        String picked = match.group(1).toUpperCase(Locale.ROOT);
-        if ("NONE".equals(picked)) return Optional.empty();
-
-        double confidence;
-        try {
-            confidence = Double.parseDouble(conf.group(1));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
-        if (confidence < CONFIDENCE_THRESHOLD) {
-            log.info("T4-AJ: reviewer matched candidate {} but confidence {} < {} — not acting",
-                    picked, confidence, CONFIDENCE_THRESHOLD);
-            return Optional.empty();
-        }
-
-        int idx = Integer.parseInt(picked) - 1;
-        if (idx < 0 || idx >= rankedCandidates.size()) return Optional.empty();
-        log.info("T4-AJ: reviewer matched subject to candidate {} (confidence {})",
-                rankedCandidates.get(idx).getId(), confidence);
-        return Optional.of(new ReviewedMatch(rankedCandidates.get(idx), confidence));
+    private static Item itemOf(GoalEntity goal) {
+        List<String> criteria = goal.getMetadata() == null || goal.getAcceptanceCriteria() == null ? List.of()
+                : goal.getAcceptanceCriteria().stream().filter(java.util.Objects::nonNull).toList();
+        return new Item(goal.getId(), goal.getDescription(), criteria);
     }
 }

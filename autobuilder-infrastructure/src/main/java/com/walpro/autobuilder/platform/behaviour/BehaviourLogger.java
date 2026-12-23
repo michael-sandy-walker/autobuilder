@@ -471,9 +471,9 @@ public class BehaviourLogger {
 
     /** T4-AJ Part B: consolidation pass subsumed a goal in favour of an equivalent kept goal. */
     public void goalConsolidation(String cycleId, String keptGoalId, String subsumedGoalId,
-                                  double confidence, String kind, int criteriaCarried) {
+                                  String kind, int criteriaCarried) {
         emit(new BehaviourEvent.GoalConsolidation(Instant.now(), cycleId, keptGoalId,
-                subsumedGoalId, confidence, kind, criteriaCarried));
+                subsumedGoalId, kind, criteriaCarried));
     }
 
     public void evaluatorRepeatCapFired(String cycleId, String subGoalId, int retries, int cap,

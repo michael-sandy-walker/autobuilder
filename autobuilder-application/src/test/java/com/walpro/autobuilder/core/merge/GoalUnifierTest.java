@@ -22,6 +22,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
@@ -40,7 +42,8 @@ class GoalUnifierTest {
     Path base;
 
     private final ObjectMapper mapper = new ObjectMapper();
-    private final InputComparison comparison = mock(InputComparison.class);
+    private final com.walpro.autobuilder.goal.GoalAdoptionService comparison =
+            mock(com.walpro.autobuilder.goal.GoalAdoptionService.class);
     private GoalFixture goals;
     private String intent;
 
@@ -74,7 +77,7 @@ class GoalUnifierTest {
 
         assertThat(goals.getAllGoals()).hasSize(before);
         assertThat(goals.getAllGoals()).filteredOn(g -> g.getDescription().startsWith("A library API")).hasSize(1);
-        verify(comparison, never()).sameGoal(anyString(), anyString(), anyString());
+        verify(comparison, never()).sameWork(any(), any(), any());
     }
 
     @Test
@@ -95,15 +98,15 @@ class GoalUnifierTest {
 
     @Test
     void structureLeavesItOpen_theModelDecides_onlyAgainstTheClosestGoals() throws Exception {
-        when(comparison.sameGoal(anyString(), contains("Member domain model"), anyString())).thenReturn(true);
+        when(comparison.sameWork(any(), argThat(i -> i != null && i.text().contains("Member domain model")), any())).thenReturn(true);
 
         new GoalUnifier(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED","subGoals":[
                   {"id":"m","description":"Create the Member domain class","status":"COMPLETED","subGoals":[]}]}"""), intent);
 
         assertThat(broughtBy("input-2")).isEmpty();
-        verify(comparison).sameGoal(anyString(), contains("Member domain model"), contains("Member domain class"));
-        verify(comparison, never()).sameGoal(anyString(), contains("POST /books"), anyString());
+        verify(comparison).sameWork(any(), argThat(i -> i != null && i.text().contains("Member domain model")), argThat(i -> i != null && i.text().contains("Member domain class")));
+        verify(comparison, never()).sameWork(any(), argThat(i -> i != null && i.text().contains("POST /books")), any());
     }
 
     @Test

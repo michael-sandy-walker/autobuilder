@@ -481,7 +481,6 @@ public sealed interface BehaviourEvent {
             String cycleId,
             String keptGoalId,
             String subsumedGoalId,
-            double confidence,
             String kind,
             int criteriaCarried
     ) implements BehaviourEvent {

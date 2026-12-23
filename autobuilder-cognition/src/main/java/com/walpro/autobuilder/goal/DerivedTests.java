@@ -21,7 +21,7 @@ import com.walpro.autobuilder.build.DerivedTestAuthority;
 import com.walpro.autobuilder.structure.DerivedTestsFile;
 import com.walpro.autobuilder.structure.DerivedTestsFile.Entry;
 import com.walpro.autobuilder.structure.DerivedTestsFile.Status;
-import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.build.SurefireReports;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;
@@ -1190,7 +1190,7 @@ public class DerivedTests implements DerivedTestAuthority {
         public String compiles(Path tree) {
             long start = System.currentTimeMillis();
             BuildOutcome out = builds.executeIn(tree.toString(), "derived-tests", command);
-            if (TestRunGate.reportOf(tree, start).isPresent()) return null;
+            if (SurefireReports.ofRun(tree, start).isPresent()) return null;
             if (out.errorFiles().isEmpty() && out.result() != com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR) {
                 return null;
             }
@@ -1218,7 +1218,7 @@ public class DerivedTests implements DerivedTestAuthority {
                 for (int round = 0; round <= tests.size() && !left.isEmpty(); round++) {
                     long start = System.currentTimeMillis();
                     BuildOutcome out = builds.executeIn(tree.toString(), "derived-tests", command);
-                    Optional<TestRunReport> report = TestRunGate.reportOf(tree, start);
+                    Optional<TestRunReport> report = SurefireReports.ofRun(tree, start);
                     if (report.isPresent()) {
                         for (String path : left.keySet()) {
                             result.put(path, passed(report.get(), stem(fileName(path))) ? Outcome.PASSED : Outcome.FAILED);
@@ -1276,7 +1276,7 @@ public class DerivedTests implements DerivedTestAuthority {
                 }
                 long start = System.currentTimeMillis();
                 builds.executeIn(tree.toString(), "derived-tests", command);
-                Optional<TestRunReport> report = TestRunGate.reportOf(tree, start);
+                Optional<TestRunReport> report = SurefireReports.ofRun(tree, start);
                 Set<String> names = new LinkedHashSet<>();
                 for (String p : only) names.add(stem(fileName(p)));
                 if (report.isPresent()) {
@@ -1310,7 +1310,7 @@ public class DerivedTests implements DerivedTestAuthority {
                 Files.writeString(p, content);
                 long start = System.currentTimeMillis();
                 BuildOutcome out = builds.executeIn(tree.toString(), "derived-tests", command);
-                Optional<TestRunReport> report = TestRunGate.reportOf(tree, start);
+                Optional<TestRunReport> report = SurefireReports.ofRun(tree, start);
                 StringBuilder sb = new StringBuilder();
                 if (report.isPresent()) {
                     String name = stem(fileName(path));

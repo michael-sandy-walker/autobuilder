@@ -277,8 +277,11 @@ public final class ClosureEvaluator {
      */
     Optional<ClosureVerdict.Refusal> tests(Attempt attempt) {
         if (testRunGate == null) return Optional.empty();
+        var withheld = testRunGate.withheld();
+        if (withheld.isPresent()) return uncheckable(withheld.get());
         boolean testsRequired = TestRequirement.statedIn(attempt.specification());
-        Optional<String> failure = testRunGate.runOnTree(attempt.cycleId(), testsRequired);
+        Optional<String> failure = testRunGate.runForClosure(
+                new CapabilityRunner.Scope(attempt.cycleId(), List.of(attempt.rootId())), testsRequired);
         // Run 2 (2026-07-03) churned to a T2-CB halt on this work item: the model had authored a hollow test
         // unprompted and repair was the only resolution offered. When the goal never asked for tests, removing broken
         // self-authored tests is an honest resolution; absence still blocks whenever the specification requires tests.

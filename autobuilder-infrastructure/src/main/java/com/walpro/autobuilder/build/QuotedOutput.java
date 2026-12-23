@@ -41,8 +41,12 @@ final class QuotedOutput {
     String of(String line) {
         String text = BuildErrorClassifier.ANSI_ESCAPE.matcher(line).replaceAll("");
         text = PER_LAUNCH.matcher(text).replaceAll("");
-        text = shorten(shorten(text, tree, "", "."), home, "~" + File.separator, "~");
-        return text.replaceAll("\\s{2,}", " ").strip();
+        return withoutMachinePaths(text).replaceAll("\\s{2,}", " ").strip();
+    }
+
+    /** The text with only its paths changed: for what a test said, where a time or a number is the value it saw. */
+    String withoutMachinePaths(String text) {
+        return shorten(shorten(text, tree, "", "."), home, "~" + File.separator, "~");
     }
 
     /** {@code dir} replaced where it is a whole directory: a path below it by {@code below}, itself by {@code itself}. */

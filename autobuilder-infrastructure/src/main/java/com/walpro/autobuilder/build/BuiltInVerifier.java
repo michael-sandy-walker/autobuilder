@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Autobuilder's own verifier: the project's build tool run on the tree, its artifact read and started.
+ * Autobuilder's own verifier: the project's build tool run on the tree, its tests run, its artifact read and started.
  */
 @Slf4j
 @Component
@@ -44,6 +44,7 @@ public class BuiltInVerifier implements VerificationCapability {
     private final String applicationPackagingMarkers;
     private final BuildExecutor buildExecutor;
     private final ArtifactLauncher launcher;
+    private final SuiteRunner suites;
 
     /** T5-N: optional behaviour trace — emits {@code build_fix_attempt} with source {@code package-gate}. */
     @Setter
@@ -56,7 +57,8 @@ public class BuiltInVerifier implements VerificationCapability {
             // Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact.
             @Value("${autobuilder.build.package-gate.application-packaging-markers:spring-boot-maven-plugin}")
             String applicationPackagingMarkers,
-            BuildExecutor buildExecutor, ArtifactLauncher launcher) {
+            BuildExecutor buildExecutor, ArtifactLauncher launcher, SuiteRunner suites) {
+        this.suites = suites;
         this.launcher = launcher;
         this.packageCommand = packageCommand;
         this.applicationPackagingMarkers = applicationPackagingMarkers;
@@ -81,6 +83,7 @@ public class BuiltInVerifier implements VerificationCapability {
         var answer = switch (request.check()) {
             case PACKAGE -> packages(request.tree(), request.cycle());
             case START -> starts(request);
+            case TESTS -> suites.run(Path.of(request.tree()), request.cycle());
         };
         return new CapabilityResult.Success<>(answer, List.of(), Map.of());
     }

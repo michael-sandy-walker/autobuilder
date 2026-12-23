@@ -10,19 +10,21 @@ import java.util.List;
 /**
  * A verifier measures whether a project's tree passes a check. It changes nothing in the sources it is given and
  * decides nothing: whether a failure is repaired, refuses a closure or rejects a candidate is the host's.
- * Version 2 adds the start check and what was seen.
+ * Version 3 adds the tests check.
  */
 public interface VerificationCapability extends Capability<VerificationCapability.Request, VerificationCapability.Answer> {
     CapabilityContract CONTRACT = new CapabilityContract(
-            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("2")),
-            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("2")));
+            new ContractReference(ContractId.of("7c4d1e85-0b92-4a6f-93e1-5f8b2c7da410"), new ContractVersion("3")),
+            new ContractReference(ContractId.of("d19a6b37-4e58-42c0-b7f5-08c3e6912a4d"), new ContractVersion("3")));
 
     /** What is asked of the tree. */
     enum Check {
         /** It builds into its artifact, and an artifact meant to be started can be. */
         PACKAGE,
         /** Its packaged artifact starts and does what the specification states; one built earlier is not judged. */
-        START
+        START,
+        /** Its own tests run and none fails; a tree with no tests passes, and its {@link Suite} says that none was seen. */
+        TESTS
     }
 
     /**
@@ -40,26 +42,73 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
         public static Request packaging(String tree, String cycle) {
             return new Request(Check.PACKAGE, tree, cycle, "", List.of(), false);
         }
+
+        public static Request tests(String tree, String cycle) {
+            return new Request(Check.TESTS, tree, cycle, "", List.of(), false);
+        }
     }
 
     /**
-     * What a started artifact was seen to do.
+     * What was seen of the tree while it was checked.
      *
      * @param serves          it started and answered everything the specification names as reachable
      * @param criteriaMet     the asked criteria seen to hold, in the words they were asked in
      * @param claimsMet       what was seen to hold, in the form the host compares claims in
      * @param criteriaRefuted the asked criteria seen not to hold; empty also when a failure is no single criterion's
      * @param askedMs         how long asking the criteria took, the start left out
+     * @param suite           how the tree's tests ran
      */
     record Observed(boolean serves, List<String> criteriaMet, List<String> claimsMet, List<String> criteriaRefuted,
-                    long askedMs) {
-        public static final Observed NOTHING = new Observed(false, List.of(), List.of(), List.of(), 0);
+                    long askedMs, Suite suite) {
+        public static final Observed NOTHING = of(Suite.NOT_RUN);
+
+        public Observed(boolean serves, List<String> criteriaMet, List<String> claimsMet, List<String> criteriaRefuted,
+                        long askedMs) {
+            this(serves, criteriaMet, claimsMet, criteriaRefuted, askedMs, Suite.NOT_RUN);
+        }
+
+        public static Observed of(Suite suite) {
+            return new Observed(false, List.of(), List.of(), List.of(), 0, suite);
+        }
 
         public Observed {
             criteriaMet = List.copyOf(criteriaMet);
             claimsMet = List.copyOf(claimsMet);
             criteriaRefuted = List.copyOf(criteriaRefuted);
         }
+    }
+
+    /**
+     * How the tree's tests ran.
+     *
+     * @param tests every test that ran, where the run is {@code REPORTED}; empty otherwise
+     */
+    record Suite(Run run, List<TestCase> tests) {
+        public static final Suite NOT_RUN = new Suite(Run.NOT_RUN, List.of());
+
+        public Suite {
+            tests = List.copyOf(tests);
+        }
+
+        public enum Run {
+            /** No test was started: they were not asked for, or do not build. */
+            NOT_RUN,
+            /** Cut off before its end; the tests that did finish are not the suite. */
+            UNFINISHED,
+            /** It ended and reported no single test: there is none, or the runner leaves no report. */
+            UNREPORTED,
+            REPORTED
+        }
+    }
+
+    /**
+     * One test as its runner reported it.
+     *
+     * @param message what a failing test said; null when it said nothing or did not fail
+     * @param input   the row a failing invocation of a parameterized test ran with; null where there is none
+     */
+    record TestCase(String className, String method, Outcome outcome, String message, String input) {
+        public enum Outcome { PASSED, FAILED, ERROR, SKIPPED }
     }
 
     sealed interface Answer {}
@@ -75,7 +124,7 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
      *               the tree, and what that left out of what the specification writes: a failure of a simpler request
      *               reads as a failure of the stated one otherwise, and is looked for in the wrong place
      * @param files  the files the failure names, as the tool names them; empty when it names none
-     * @param builds whether the tree itself built, so that what fails is its artifact
+     * @param builds whether what the check needs of the tree was built, so that what fails is the artifact or a test
      * @param claim  which of the host's claims about the tree fails, where the verifier can tell; null otherwise
      */
     record Failed(String reason, List<String> files, boolean builds, String claim, Observed seen) implements Answer {

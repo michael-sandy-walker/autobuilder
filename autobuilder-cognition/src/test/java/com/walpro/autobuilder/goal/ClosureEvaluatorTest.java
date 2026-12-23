@@ -107,8 +107,8 @@ class ClosureEvaluatorTest {
 
     @Test
     void failingTestsAreRefusedAndOnlyAGoalThatAskedForNoneMayRemoveThem() {
-        when(testRunGate.runOnTree("cycle-7", false)).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
-        when(testRunGate.runOnTree("cycle-7", true)).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
+        when(testRunGate.runForClosure(any(), eq(false))).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
+        when(testRunGate.runForClosure(any(), eq(true))).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
 
         var unasked = evaluator.tests(on(NO_TESTS_ASKED)).orElseThrow();
         var asked = evaluator.tests(on(TESTS_ASKED)).orElseThrow();
@@ -159,6 +159,11 @@ class ClosureEvaluatorTest {
         assertThat(refusal.repair()).as("no work in the run brings the check back").isNull();
         assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
         verify(packageGate, never()).observePackageable(any());
+
+        when(testRunGate.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
+        assertThat(evaluator.tests(on(NO_TESTS_ASKED)).orElseThrow().recording())
+                .isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
+        verify(testRunGate, never()).runForClosure(any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test

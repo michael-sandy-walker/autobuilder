@@ -60,7 +60,7 @@ class BuiltInCapabilitiesTest {
                 new BuiltInPlanner(model, invoker, mock(SystemCapabilityManifest.class)),
                 new BuiltInEvolution(model, invoker, mock(PackageConsolidationService.class), new PromptTokenBudget()),
                 new BuiltInEvaluator(model, invoker), new BuiltInMerger(model), new BuiltInInterpreter(model, invoker),
-                new BuiltInVerifier("package", "", mock(BuildExecutor.class), null));
+                new BuiltInVerifier("package", "", mock(BuildExecutor.class), null, null));
 
         new BuiltInCapabilities(kernel, builtIns).install();
 

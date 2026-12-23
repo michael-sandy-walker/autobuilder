@@ -1,6 +1,9 @@
 package com.walpro.autobuilder.build;
 
+import com.walpro.autobuilder.capability.api.VerificationCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -31,6 +34,8 @@ class TestRunGateTest {
     /** The project; its published tree is {@code output/}. The gate runs the suite in a copy of it. */
     @org.junit.jupiter.api.io.TempDir
     java.nio.file.Path base;
+
+    private static final CapabilityRunner.Scope FOR_CANDIDATE = new CapabilityRunner.Scope("candidate", List.of("goal-1"));
 
     /** Stands for the copy's root in compiler output a stub writes: the compiler names files absolutely. */
     private static final String ROOT = "{root}";
@@ -87,7 +92,7 @@ class TestRunGateTest {
         var authority = mock(DerivedTestAuthority.class);
         org.springframework.test.util.ReflectionTestUtils.setField(gate, "derivedTestAuthority", authority);
 
-        var suite = gate.runOnCandidate(candidate, "candidate", false);
+        var suite = gate.runOnCandidate(candidate, FOR_CANDIDATE, false);
 
         assertThat(suite.build().result()).isEqualTo(BuildResult.COMPILE_OK);
         assertThat(suite.blocker()).isEmpty();
@@ -117,7 +122,7 @@ class TestRunGateTest {
             return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn test", "candidate");
         });
 
-        var observed = gate(true).runOnCandidate(candidate, "candidate", true, TestBuildToolRegistry.classifier());
+        var observed = gate(true).runOnCandidate(candidate, FOR_CANDIDATE, true, TestBuildToolRegistry.classifier());
 
         assertThat(observed.measuredPass()).isTrue();
         if (mutatesInput) assertThat(observed.verifiedInputs()).isEmpty();
@@ -159,7 +164,7 @@ class TestRunGateTest {
         gate.setClaimTests(claims);
         org.springframework.test.util.ReflectionTestUtils.setField(gate, "derivedTestAuthority", authority);
 
-        var observed = gate.runOnCandidate(candidate, "candidate", true, TestBuildToolRegistry.classifier());
+        var observed = gate.runOnCandidate(candidate, FOR_CANDIDATE, true, TestBuildToolRegistry.classifier());
 
         assertThat(observed.measuredPass()).isTrue();
         assertThat(own).hasContent("test inputs");
@@ -187,7 +192,7 @@ class TestRunGateTest {
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {
         when(buildExecutor.isEnabled()).thenReturn(true);
 
-        assertThat(gate(true).runOnCandidate(candidate, "candidate", true).blocker())
+        assertThat(gate(true).runOnCandidate(candidate, FOR_CANDIDATE, true).blocker())
                 .hasValueSatisfying(reason -> assertThat(reason).contains("requires automated tests"));
         verify(buildExecutor, org.mockito.Mockito.never()).executeIn(any(), any(), any());
     }
@@ -264,7 +269,7 @@ class TestRunGateTest {
                 .contains("Tests run: 7, Failures: 7")
                 .contains("MemberServiceTest.testCreateMemberWithUniqueEmail");
         verify(behaviourLogger).buildFixAttempt(eq("cycle-3"), eq("test-gate"), eq(0), eq(null),
-                eq(null), eq(null), eq(List.of()), eq("COMPILE_ERROR"), eq(2000L));
+                eq(null), eq(null), eq(List.of()), eq("COMPILE_ERROR"), org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
@@ -439,6 +444,82 @@ class TestRunGateTest {
                 eq("the same tests keep failing: QuillTest.dries"), any());
     }
 
+    /**
+     * T4-ME: another verifier's answer carries the gate -- its blocker, the tree's baseline and the comparison with a
+     * candidate. Only the runs a closure or an acceptance rests on are attempts.
+     */
+    @Test
+    void anotherVerifiersAnswerIsWhatTheGateKeepsAndCompares_andOnlyWhatDecidesIsAnAttempt(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {
+        java.util.Map<Boolean, VerificationCapability.Answer> answers = Map.of(
+                true, failing(test("widens", true), test("dries", true), test("pours", false)),
+                false, failing(test("widens", true), test("dries", false), test("pours", false)));
+        var verifier = mock(VerificationCapability.class);
+        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor, null, null).descriptor());
+        when(verifier.execute(any(), any())).thenAnswer(call -> {
+            var request = call.getArgument(0, VerificationCapability.Request.class);
+            assertThat(request.check()).isEqualTo(VerificationCapability.Check.TESTS);
+            return new CapabilityResult.Success<>(answers.get(!request.tree().equals(candidate.toString())), List.of(), Map.of());
+        });
+        var attempts = new java.util.ArrayList<CapabilityRunner.Scope>();
+        var recording = new CapabilityRunner() {
+            @Override
+            public <I, O> CapabilityResult<O> run(com.walpro.autobuilder.capability.api.Capability<I, O> capability, I request,
+                                                  Scope scope, java.util.function.Predicate<O> usable) {
+                attempts.add(scope);
+                return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
+            }
+        };
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        var gate = new TestRunGate(true, "mvn test", buildExecutor, new TreeVerification(verifier, recording));
+        gate.setFileBasePath(base.toString());
+        var staged = mock(StagedTestTree.class);
+        when(staged.roles()).thenReturn(TestBuildToolRegistry.classifier());
+        gate.setStagedTests(staged);
+
+        assertThat(gate.runOnTree("look", false)).contains("two of the tests fail");
+        assertThat(attempts).isEmpty();
+        assertThat(gate.freshReport()).hasValueSatisfying(r -> {
+            assertThat(r.run()).isEqualTo(3);
+            assertThat(TestRunGate.failingNames(r)).containsExactly("NibTest.dries", "NibTest.widens");
+            assertThat(r.failing().get(0).message()).isEqualTo("expected 1 but was 2");
+        });
+
+        var closing = new CapabilityRunner.Scope("closing", List.of("root"));
+        assertThat(gate.runForClosure(closing, false)).isPresent();
+        var suite = gate.runOnCandidate(candidate, FOR_CANDIDATE, false);
+        assertThat(attempts).containsExactly(closing, FOR_CANDIDATE);
+        assertThat(gate.compareWithTree(suite.report().orElseThrow()).verdict()).isEqualTo("BETTER");
+        verify(buildExecutor, never()).executeIn(any(), any(), any());
+    }
+
+    private static VerificationCapability.TestCase test(String method, boolean fails) {
+        return new VerificationCapability.TestCase("zeta.NibTest", method, fails ? VerificationCapability.TestCase.Outcome.FAILED
+                : VerificationCapability.TestCase.Outcome.PASSED, fails ? "expected 1 but was 2" : null, null);
+    }
+
+    private static VerificationCapability.Answer failing(VerificationCapability.TestCase... tests) {
+        return new VerificationCapability.Failed("two of the tests fail", List.of(), true, null, VerificationCapability.Observed.of(
+                new VerificationCapability.Suite(VerificationCapability.Suite.Run.REPORTED, List.of(tests))));
+    }
+
+    /** T1-II: a test's root cause names files of the tree by their place in it; what the test saw stays as it was. */
+    @Test
+    void aFailingTestsCauseNamesNoPathOfTheMachine() {
+        stubRun(root -> {
+            try {
+                report(reports(root), "zeta.NibTest.txt", "Caused by: java.io.IOException: at 2026-12-23 10:00:00 no "
+                        + root + "/data/nibs.csv\n");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return new BuildOutcome(BuildResult.COMPILE_ERROR, "Tests run: 1, Failures: 0, Errors: 1", 1L, "mvn test", "c");
+        });
+
+        assertThat(gate(true).verifyTestsPass("c").orElseThrow())
+                .endsWith("java.io.IOException: at 2026-12-23 10:00:00 no data/nibs.csv");
+    }
+
     @Test
     void passingSuite_returnsEmpty() {
         stubOutcome(BuildResult.COMPILE_OK, "Tests run: 7, Failures: 0, Errors: 0, Skipped: 0");
@@ -538,8 +619,8 @@ class TestRunGateTest {
     /** A run with a tally ran its tests: a failing suite stays a failing suite, not a compile failure. */
     @Test
     void aTallyMeansTheTestsRan_soNoCompileFailureIsReported() {
-        assertThat(TestRunGate.testsDoNotCompile("Tests run: 3, Failures: 1, Errors: 0\n[ERROR] /p/A.java:[1,1] x", "/p")).isNull();
-        assertThat(TestRunGate.testsDoNotCompile("[ERROR] There are test failures.", "/p")).isNull();
+        assertThat(SuiteRunner.testsDoNotCompile("Tests run: 3, Failures: 1, Errors: 0\n[ERROR] /p/A.java:[1,1] x", "/p")).isNull();
+        assertThat(SuiteRunner.testsDoNotCompile("[ERROR] There are test failures.", "/p")).isNull();
     }
     /** T6-T: the tree's test state -- unknown, not compiling, ran -- and a candidate compared with it. */
     @Test

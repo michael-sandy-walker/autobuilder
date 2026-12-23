@@ -129,7 +129,7 @@ class TestRunEvidenceTest {
         Files.writeString(reports.resolve("TEST-org.sample.QuillTest.xml"), report("org.sample.QuillTest",
                 "<testcase classname=\"org.sample.QuillTest\" name=\"writes\"/>"));
 
-        assertThat(TestRunGate.reportOf(out, started)).get().extracting(TestRunReport::run).isEqualTo(1);
+        assertThat(SurefireReports.ofRun(out, started)).get().extracting(TestRunReport::run).isEqualTo(1);
     }
 
     /** T4-EA: a failing invocation of a parameterized test is shown with the row it ran with. */

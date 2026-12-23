@@ -60,7 +60,7 @@ class PackageGateTest {
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "[INFO] Building demo\n\u001B[1;31m[ERROR]\u001B[m Failed to execute goal repackage: Unable to find main class\n[ERROR] noise",
                         1234L, "mvn package -DskipTests", "cycle-9"));
-        var verifier = new BuiltInVerifier("mvn package -DskipTests", "", buildExecutor, null);
+        var verifier = new BuiltInVerifier("mvn package -DskipTests", "", buildExecutor, null, null);
         verifier.setBehaviourLogger(behaviourLogger);
         when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
         PackageGate g = new PackageGate(true, "mvn package -DskipTests", buildExecutor, new TreeVerification(verifier, CapabilityRunner.unrecorded()));
@@ -558,7 +558,7 @@ class PackageGateTest {
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
         var verifier = mock(VerificationCapability.class);
-        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor, null).descriptor());
+        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor, null, null).descriptor());
         when(verifier.execute(any(), any())).thenReturn(new CapabilityResult.Success<>(
                 new VerificationCapability.Failed("no crates here", List.of("Cargo.toml"), false), List.of(), java.util.Map.of()));
         var recorded = new java.util.ArrayList<CapabilityRunner.Scope>();

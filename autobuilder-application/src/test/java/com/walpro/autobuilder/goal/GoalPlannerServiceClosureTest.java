@@ -1091,7 +1091,7 @@ public class GoalPlannerServiceClosureTest {
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.TestRunGate testRunGate =
                 mock(com.walpro.autobuilder.build.TestRunGate.class);
-        when(testRunGate.runOnTree(any(), anyBoolean()))
+        when(testRunGate.runForClosure(any(), anyBoolean()))
                 .thenReturn(java.util.Optional.of("test suite failing (Tests run: 7, Failures: 7): MemberServiceTest.testGetMemberById"));
         service.setTestRunGate(testRunGate);
 
@@ -1130,7 +1130,7 @@ public class GoalPlannerServiceClosureTest {
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.TestRunGate testRunGate =
                 mock(com.walpro.autobuilder.build.TestRunGate.class);
-        when(testRunGate.runOnTree(any(), anyBoolean()))
+        when(testRunGate.runForClosure(any(), anyBoolean()))
                 .thenReturn(java.util.Optional.of("test suite failing (Tests run: 3, Failures: 3)"));
         service.setTestRunGate(testRunGate);
 
@@ -1839,7 +1839,7 @@ public class GoalPlannerServiceClosureTest {
 
         // Another gate still refuses (the suite fails): the loop works on, and nothing asks the run to halt.
         com.walpro.autobuilder.build.TestRunGate failing = mock(com.walpro.autobuilder.build.TestRunGate.class);
-        when(failing.runOnTree(any(), anyBoolean())).thenReturn(java.util.Optional.of("test suite failing (Tests run: 3, Failures: 1)"));
+        when(failing.runForClosure(any(), anyBoolean())).thenReturn(java.util.Optional.of("test suite failing (Tests run: 3, Failures: 1)"));
         GoalFixture working = derivedClosureService(seed, failing, derived);
         Progression.of(working).autoCompleteRootIfSatisfied();
         assertThat(working.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);

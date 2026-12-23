@@ -426,7 +426,8 @@ public class EvaluationAgent implements ExecutionAgent {
             if (testRunGate != null && declaredTestSuite != null
                     && declaredTestSuite.isDeclared() && probeResult != null && probeResult.filesOnDisk()) {
                 context = context.withCandidateTestSuite(testRunGate.runOnCandidate(
-                        workspace.directory(), context.cycleName() + "-eval-tests", false));
+                        workspace.directory(), new CapabilityRunner.Scope(context.cycleName() + "-eval-tests",
+                                CapabilityRunner.Scope.of(context).goals()), false));
             }
             ParsedEvaluation parsed = evaluationHost.evaluate(context);
             rawOutcome = parsed.outcome();
@@ -991,7 +992,6 @@ public class EvaluationAgent implements ExecutionAgent {
     private GateRun runOriginatingGate(
             String gate, CycleContextData context, CompileProbeWorkspace workspace, boolean matched
     ) {
-        String cycleId = context.cycleName();
         try {
             switch (gate) {
                 case BlockerTypes.GATE_PACKAGE -> {
@@ -1039,8 +1039,8 @@ public class EvaluationAgent implements ExecutionAgent {
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.run.build.TestRequirement.statedIn(purposeService.specification());
                     var inputs = originGateInputs(workspace, matched);
-                    var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
-                            : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);
+                    var candidate = testRunGate.runOnCandidate(workspace.directory(), CapabilityRunner.Scope.of(context),
+                            testsRequired, inputs.isEmpty() ? null : gateFileRoles);
                     if (candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()) return null;
                     var measured = candidate.verifiedInputs();
                     boolean witnessed = candidate.ranOn(inputs);

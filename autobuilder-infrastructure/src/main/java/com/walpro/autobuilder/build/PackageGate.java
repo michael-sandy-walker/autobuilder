@@ -99,7 +99,7 @@ public class PackageGate {
     /** With the built-in verifier and nothing recorded, for tests; no markers: the launchable-archive check is off. */
     public PackageGate(boolean enabled, String packageCommand, String applicationPackagingMarkers, BuildExecutor buildExecutor) {
         this(enabled, packageCommand, buildExecutor, new TreeVerification(
-                new BuiltInVerifier(packageCommand, applicationPackagingMarkers, buildExecutor, null), CapabilityRunner.unrecorded()));
+                new BuiltInVerifier(packageCommand, applicationPackagingMarkers, buildExecutor, null, null), CapabilityRunner.unrecorded()));
     }
 
     public PackageGate(boolean enabled, String packageCommand, BuildExecutor buildExecutor) {

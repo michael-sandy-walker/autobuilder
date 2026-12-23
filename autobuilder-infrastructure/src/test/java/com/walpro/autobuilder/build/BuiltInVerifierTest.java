@@ -3,8 +3,11 @@ package com.walpro.autobuilder.build;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Answer;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Failed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.NotMeasured;
+import com.walpro.autobuilder.capability.api.VerificationCapability.Observed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Passed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Request;
+import com.walpro.autobuilder.capability.api.VerificationCapability.Suite;
+import com.walpro.autobuilder.capability.api.VerificationCapability.TestCase;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
@@ -13,9 +16,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -23,7 +29,7 @@ import static org.mockito.Mockito.when;
 class BuiltInVerifierTest {
     @TempDir Path tree;
     private final BuildExecutor builds = mock(BuildExecutor.class);
-    private final BuiltInVerifier verifier = new BuiltInVerifier("package", "", builds, null);
+    private final BuiltInVerifier verifier = new BuiltInVerifier("package", "", builds, null, new SuiteRunner("test", builds));
 
     @Test
     void aTreeThatBuildsPasses() {
@@ -54,6 +60,51 @@ class BuiltInVerifierTest {
     @Test
     void aBuildThatDidNotFinishSaysNothingAboutTheTree() {
         assertThat(packaging(BuildResult.TIMEOUT, "")).isEqualTo(new NotMeasured("the build ended TIMEOUT"));
+    }
+
+    @Test
+    void testsThatRanAreAnsweredOneByOne() throws Exception {
+        assertThat(tests(BuildResult.COMPILE_ERROR, "Tests run: 2, Failures: 1, Errors: 0", """
+                <testsuite name="NibTest"><testcase classname="NibTest" name="dries"/>
+                <testcase classname="NibTest" name="widens"><failure message="expected 1 but was 2"/></testcase></testsuite>"""))
+                .isInstanceOfSatisfying(Failed.class, failed -> {
+                    assertThat(failed.builds()).isTrue();
+                    assertThat(failed.seen().suite()).isEqualTo(new Suite(Suite.Run.REPORTED, List.of(
+                            new TestCase("NibTest", "dries", TestCase.Outcome.PASSED, null, null),
+                            new TestCase("NibTest", "widens", TestCase.Outcome.FAILED, "expected 1 but was 2", null))));
+                });
+    }
+
+    @Test
+    void testsThatDoNotCompileOrDoNotEndFail_eachSayingWhich() throws Exception {
+        assertThat(tests(BuildResult.COMPILE_ERROR, "[ERROR] " + tree + "/src/test/java/NibTest.java:[3,1] cannot find symbol", null))
+                .isInstanceOfSatisfying(Failed.class, failed -> {
+                    assertThat(failed.builds()).isFalse();
+                    assertThat(failed.reason()).contains("src/test/java/NibTest.java:3").doesNotContain(tree.toString());
+                    assertThat(failed.seen().suite()).isEqualTo(Suite.NOT_RUN);
+                });
+        assertThat(tests(BuildResult.TIMEOUT, "", null)).isInstanceOfSatisfying(Failed.class, failed ->
+                assertThat(failed.seen().suite().run()).isEqualTo(Suite.Run.UNFINISHED));
+    }
+
+    @Test
+    void aTreeWithoutTestsPassesAndSaysThatNoneWasSeen() throws Exception {
+        var none = new Passed(Observed.of(new Suite(Suite.Run.UNREPORTED, List.of())));
+        assertThat(tests(BuildResult.COMPILE_OK, "", null)).isEqualTo(none);
+        assertThat(tests(BuildResult.COMPILE_ERROR, "[ERROR] No tests to run", null)).isEqualTo(none);
+        assertThat(tests(BuildResult.SKIPPED, "", null)).isInstanceOf(NotMeasured.class);
+    }
+
+    private Answer tests(BuildResult result, String output, String report) throws Exception {
+        when(builds.executeIn(any(), any(), eq("test"))).thenAnswer(call -> {
+            if (report != null) {
+                var file = Files.createDirectories(tree.resolve("target/surefire-reports")).resolve("TEST-NibTest.xml");
+                Files.writeString(file, report);
+                Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + 2_000));
+            }
+            return new BuildOutcome(result, output, 1, "test", "c");
+        });
+        return ((CapabilityResult.Success<Answer>) verifier.execute(Request.tests(tree.toString(), "c"), null)).output();
     }
 
     private Answer packaging(BuildResult result, String output) {

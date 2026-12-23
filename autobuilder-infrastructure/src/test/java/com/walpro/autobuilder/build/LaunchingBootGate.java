@@ -18,7 +18,7 @@ class LaunchingBootGate extends BootGate {
     }
 
     private LaunchingBootGate(boolean enabled, BuildExecutor builds, ArtifactLauncher launcher) {
-        super(enabled, builds, new TreeVerification(new BuiltInVerifier("", "", builds, launcher), CapabilityRunner.unrecorded()));
+        super(enabled, builds, new TreeVerification(new BuiltInVerifier("", "", builds, launcher, null), CapabilityRunner.unrecorded()));
         this.launcher = launcher;
     }
 

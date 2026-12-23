@@ -255,7 +255,7 @@ class EvaluationAgentGateCheckTest {
         root.setDescription("plain spec");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
-        when(testRunGate.runOnCandidate(any(), eq("cycle-t4cc"), anyBoolean()))
+        when(testRunGate.runOnCandidate(any(), org.mockito.ArgumentMatchers.argThat(s -> s.cycle().equals("cycle-t4cc")), anyBoolean()))
                 .thenThrow(new IllegalStateException("gate exploded"));
         CycleContextData ctx = contextOnBlocker("goal-test", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();

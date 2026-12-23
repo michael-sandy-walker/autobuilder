@@ -58,7 +58,7 @@ the code.
 | `autobuilder.build.symbol-import.cache-path` | Where the cache of symbol-to-import resolutions is kept, relative to the target directory. | `cache/symbol-imports.json` |  | `SymbolImportCache` |
 | `autobuilder.build.symbol-import.pom-path` | The build file whose dependencies symbol-to-import resolution reads, relative to the target directory. | `output/pom.xml` |  | `SymbolImportCache` |
 | `autobuilder.build.test-directories` | `toolName -> test directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
-| `autobuilder.build.test-gate.command` | The command that runs the project's tests (the test gate's own). | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `TestRunGate` |
+| `autobuilder.build.test-gate.command` | The command that runs the project's tests (the test gate's own). | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `SuiteRunner`, `TestRunGate` |
 | `autobuilder.build.test-gate.enabled` | Whether the project's own tests are run (after a merge and at the completion edge). | `true` | `true` | `TestRunGate` |
 | `autobuilder.build.test-scope-command` | Build command used when the staged mutation ITSELF touches test sources. | `mvn test-compile` | `mvn test-compile` | `CompileProbeService` |
 | `autobuilder.build.timeout-ms` | The longest one build command may run before it is stopped. | `120000` | `120000` | `BuildExecutor` |

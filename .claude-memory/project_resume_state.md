@@ -17,8 +17,10 @@ metadata:
 - **Done:** the capability inventory, reviewed by the user; `GoalKindClassifier` deleted; `BuiltInCapabilities` puts planner, evolution, evaluation, merge and interpretation in the journal; `VerificationProcedure` on the descriptor, event schema 3.
 - **Field:** `2026-12-22_23-56-02` stopped by the user after 15 cycles, thrashing on an application that does not stay up. Not from step 2. A fulfilled field run on this build is still owed; take it with T4-MC step 6.
 - **Filed, not to be fixed immediately (the user):** T1-II (goals carry absolute paths, the user name, per-start log text; one failure stood as two goals), T2-FY (the repair of a start failure rejected because another subgoal was current).
+- **T4-ML built after that (the user: before step 6):** controllers split, ownership contracts; see its design's log for what is open.
+- **T4-MC step 6 is written but not compiled, in `git stash` ("T4-MC step 6, written, not compiled"):** `AttemptRunner`, the `CapabilityRunner` port, `WriteScope.Nothing`, the four hosts through the runner. Find it by its message, not by number; it touches no file T4-ML changed.
 - **Next:** T4-MC step 6, per [T4-MC.md, "What step 6 still needs"](../docs/architecture/T4-MC.md); first the kernel rule for an attempt that writes nothing. A capability asked by another is part of the asking attempt (the user, 2026-12-22).
-- **Suite in parts:** compile once, then `mvn -o test -Dmaven.main.skip=true -Dmaven.resources.skip=true -Dtest=...` runs may go side by side; tests with a Spring context, Neo4j or `test-root` in one part. 3:40 instead of about 10 minutes of test time. `mvn surefire:test` directly runs in the wrong folder.
+- **Suite in parts:** compile once, then `mvn -o test -Dmaven.main.skip=true -Dmaven.resources.skip=true -Dtest=...` runs may go side by side; tests with a Spring context, Neo4j or `test-root` in one part. Four parts, not six: six at once made three timing tests fail (2026-12-23). `mvn surefire:test` directly runs in the wrong folder.
 - The open points of the 2026-12-22 hand-off below still hold (T4-MC's three unplaced jobs, T6-Z, the stale comments).
 
 ## 2026-12-22 (Opus 5.5, late afternoon) -- T4-MC STEP 7 DONE (AutobuilderService deleted); T1-IH FIXED

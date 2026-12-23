@@ -150,6 +150,31 @@ class CycleExecutorGoalLoopTest {
                 .satisfies(e -> assertThat(((CycleEndedEvent) e).context().cycleName()).isEqualTo(out.cycleName()));
     }
 
+    /** The planner made another subgoal current after the proposal: the proposal's own is reviewed and closed. */
+    @Test
+    void whatAProposalAchievedBelongsToTheSubgoalItNames_notToTheOneMadeCurrentSince() {
+        Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
+        Commands.of(goalPlannerService).addSubGoal("made-for", "Store ink", true, "root");
+        Commands.of(goalPlannerService).setAcceptanceCriteria("made-for", List.of("done"));
+        Commands.of(goalPlannerService).saveCriteriaPassStatus("made-for", java.util.Map.of(1, true));
+        when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
+            Commands.of(goalPlannerService).addSubGoal("just-added", "Pour ink", true, "root");
+            return inv.getArgument(0, CycleContextData.class).withCurrentSubGoalId("just-added").withProposalSubGoalId("made-for");
+        });
+        when(subGoalFulfillmentHeuristic.decide(any()))
+                .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.95, "ok"));
+
+        cycleExecutor.runCycle(CycleContextData.builder().cycleName("cycle-1").remainingGoals(List.of())
+                .completedGoals(List.of()).build());
+
+        var reviewed = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
+        org.mockito.Mockito.verify(subgoalScopeGuard).guard(reviewed.capture());
+        assertThat(reviewed.getValue().currentSubGoalId()).isEqualTo("made-for");
+        assertThat(goalPlannerService.getGoalById("made-for").getStatus()).isEqualTo(GoalStatus.COMPLETED);
+        assertThat(goalPlannerService.getGoalById("just-added").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(goalPlannerService.getCurrentSubGoal().getId()).isEqualTo("just-added");
+    }
+
     @Test
     void runCycle_T1DH_whenLeafFulfilledAndFirstWaveSatisfied_skipsPlannerAndCompletesRoot() {
         // T1-DH: when fulfilling the last leaf would otherwise trigger a re-plan against root,

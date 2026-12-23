@@ -110,6 +110,9 @@ public record CycleContextData(
         String lastAttemptId,
         // Same-cycle shadow telemetry is excluded from legacy snapshots and checkpoint fingerprints.
         @JsonIgnore UUID kernelCandidateObservationId,
+        // The subgoal this cycle's proposal was made for. What judges, merges or counts the proposal goes by this id;
+        // the current subgoal says only what is worked on next, and the planner may move it while a proposal waits.
+        @JsonIgnore String proposalSubGoalId,
         @JsonIgnore CandidateSuite candidateTestSuite,
         String parentAttemptId,
 

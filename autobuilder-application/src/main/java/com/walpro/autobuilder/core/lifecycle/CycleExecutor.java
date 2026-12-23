@@ -161,6 +161,10 @@ public class CycleExecutor {
 
         context = executionEngine.runCycle(context);
 
+        // From here on the cycle is about its proposal: the scope review, the merge, the banked criteria, the progress
+        // and the closing belong to the subgoal the proposal names, not to one the planner made current since.
+        context = com.walpro.autobuilder.goal.ProposalGoal.of(context, goalTree);
+
         context = subgoalScopeGuard.guard(context);
 
         // T1-DC: mutationState/goalProgress are written directly by EvaluationAgent (line 225-231)
@@ -464,6 +468,7 @@ public class CycleExecutor {
 
         // For non-fulfilled progress, promotion is not expected, but we still keep context consistent.
         GoalView nextGoalEntity = goalProgression.settleCurrentSubGoal();
+        if (ctx.proposalSubGoalId() != null) nextGoalEntity = goalTree.getGoalById(ctx.proposalSubGoalId());
 
         return ctx
                 .withLastGoalProgressApplication(applied)

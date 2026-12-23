@@ -72,6 +72,39 @@ class ExecutionEngineTest {
         assertThat(attributedRoles).isEmpty();
     }
 
+    /** The planner moved on while a proposal waited: what judges and merges it still works on the subgoal it names. */
+    @Test
+    void aRoleOnAProposalIsGivenTheSubgoalTheProposalNames_everyOtherRoleTheCurrentOne() {
+        var madeFor = new com.walpro.autobuilder.run.goal.GoalEntity("made-for", "store ink", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        madeFor.setAcceptanceCriteria(List.of("ink is stored"));
+        var tree = mock(com.walpro.autobuilder.goal.GoalTree.class);
+        when(tree.getGoalById("made-for")).thenReturn(madeFor);
+        var seen = new java.util.LinkedHashMap<String, CycleContextData>();
+        List<ExecutionAgent> agents = java.util.stream.Stream.of("planner", "evolution", "evaluation", "merge")
+                .map(role -> (ExecutionAgent) new ExecutionAgent() {
+                    @Override public CycleContextData execute(CycleContextData context) {
+                        seen.put(role, context);
+                        return context.withCurrentSubGoalId("just-added");
+                    }
+                    @Override public String name() { return role; }
+                    @Override public String role() { return role; }
+                    @Override public Set<SignalType> getSupportedSignals() { return Set.of(); }
+                }).toList();
+        var engine = new ExecutionEngine(agents, IN_LISTED_ORDER, mock(ExecutionEligibilityExplainer.class), tree);
+
+        engine.runCycle(cycle().withCurrentSubGoalId("just-added").withCurrentSubGoalCriteria(List.of("other"))
+                .withProposalSubGoalId("made-for"));
+
+        assertThat(seen.get("planner").currentSubGoalId()).isEqualTo("just-added");
+        assertThat(seen.get("evolution").currentSubGoalId()).isEqualTo("just-added");
+        for (String role : List.of("evaluation", "merge")) {
+            assertThat(seen.get(role).currentSubGoalId()).isEqualTo("made-for");
+            assertThat(seen.get(role).currentSubGoalDescription()).isEqualTo("store ink");
+            assertThat(seen.get(role).currentSubGoalCriteria()).containsExactly("ink is stored");
+        }
+    }
+
     @Test
     void aRoleRunOutsideTheStrategyRunsOnlyWhenEligible() {
         ExecutionEligibilityExplainer eligibility = mock(ExecutionEligibilityExplainer.class);

@@ -43,10 +43,11 @@ public class AgentEngineConfig {
     public ExecutionEngine executionEngine(
             List<ExecutionAgent> executionAgents,
             ExecutionStrategy executionStrategy,
-            ExecutionEligibilityExplainer executionEligibilityExplainer
+            ExecutionEligibilityExplainer executionEligibilityExplainer,
+            com.walpro.autobuilder.goal.GoalTree goalTree
     ) {
         log.info("Execution agents: {}; strategy: {}", executionAgents.stream().map(ExecutionAgent::role).sorted().toList(),
                 executionStrategy.getClass().getSimpleName());
-        return new ExecutionEngine(executionAgents, executionStrategy, executionEligibilityExplainer);
+        return new ExecutionEngine(executionAgents, executionStrategy, executionEligibilityExplainer, goalTree);
     }
 }

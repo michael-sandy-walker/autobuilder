@@ -239,6 +239,7 @@ public class EvolutionAgent implements ExecutionAgent {
             context = context
                     .withEvolutionRanThisCycle(true)
                     .withUnmergedEvolutionWork(true)
+                    .withProposalSubGoalId(context.currentSubGoalId())
                     .grantWindow(ParticipationWindow.of("evaluation", 1.0, 0.05, "evolution-wrote-files"));
         }
 

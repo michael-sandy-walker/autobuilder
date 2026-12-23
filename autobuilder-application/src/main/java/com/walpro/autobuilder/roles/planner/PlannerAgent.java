@@ -14,6 +14,7 @@ import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.goal.ProposalGoal;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
@@ -518,11 +519,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // merge runs before planner can disturb the active subgoal pointer.
                                 // The remaining hole is when evolution proposed a mutation this cycle
                                 // that has not yet been evaluated — fingerprints diverge in that window.
-                                if (g.getId().equals(context.currentSubGoalId())
-                                        && context.lastEvolutionFingerprint() != null
-                                        && !java.util.Objects.equals(
-                                                context.lastEvolutionFingerprint(),
-                                                context.lastEvaluatedEvolutionFingerprint())) {
+                                if (ProposalGoal.awaitsEvaluation(context, g.getId())) {
                                     log.warn("T1-DC: refusing to prune subgoal [{}] — evolution this cycle has not been evaluated yet", g.getId());
                                     return;
                                 }
@@ -651,6 +648,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         return adoption;
     }
 
+    /** The cycle about the subgoal that is current now, with the goal lists as the planner left them. */
     private CycleContextData refreshGoalState(CycleContextData ctx) {
         if (ctx == null) return null;
 
@@ -660,54 +658,29 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? purposeService.specification() : ctx.currentGoalDescription();
 
-        String subId = current != null ? current.getId() : ctx.currentSubGoalId();
-        String subDesc = current != null ? current.getDescription() : ctx.currentSubGoalDescription();
-
-        // T3-BD: reload acceptance criteria from the (possibly newly set) current subgoal so that
-        // the evaluator running later in the same cycle sees freshly injected criteria rather than
-        // the stale empty list captured at cycle-start by CycleContextCoordinator.
-        @SuppressWarnings("unchecked")
-        List<String> subgoalCriteria = current != null && current.getMetadata() != null
-                && current.getAcceptanceCriteria() instanceof List<?> declared
-                ? (List<String>) declared
-                : List.of();
-
-        // T3-BH: reload currentSubGoalParentId and planRationale so that agents running later
-        // in the same cycle (e.g. evolution in bootstrap) see the sibling context injected by
-        // this planner run. CycleContextCoordinator only populates these at cycle-start, before
-        // the planner has injected new subgoals or stored the plan rationale.
-        String parentId = current != null ? current.getParentId() : ctx.currentSubGoalParentId();
-        String planRationale = null;
-        if (parentId != null) {
-            GoalView parentGoal = goalTree.getGoalById(parentId);
-            if (parentGoal != null) {
-                planRationale = parentGoal.getPlanning().rationale();
-            }
-        }
+        // T3-BD, T3-BH: criteria, parent and rationale come with the subgoal, so agents running later in the cycle see
+        // what this planner run injected and not what the cycle began with.
+        CycleContextData about = current != null ? ProposalGoal.about(ctx, current, goalTree)
+                : ctx.withCurrentSubGoalCriteria(null).withCurrentSubGoalAuthoredCriteria(null)
+                        .withPlanRationale(rationaleOf(ctx.currentSubGoalParentId()));
 
         // T2-DL: re-query abandoned-goal clusters so the planner sees context against
         // whatever subgoal description is now current (analysis may have shifted it mid-cycle).
-        String probe = subDesc != null ? subDesc : rootDesc;
+        String probe = about.currentSubGoalDescription() != null ? about.currentSubGoalDescription() : rootDesc;
         List<AbandonedGoalCluster> relatedAbandoned = probe != null
                 ? abandonedGoalQueryService.findRelatedAbandonedGoals(probe)
                 : List.of();
 
-        return ctx
+        return about
                 .withCurrentGoalId(rootId)
                 .withCurrentGoalDescription(rootDesc)
-                .withCurrentSubGoalId(subId)
-                .withCurrentSubGoalDescription(subDesc)
                 .withRemainingGoals(goalTree.getRemainingGoals())
                 .withCompletedGoals(goalTree.getCompletedGoals())
-                .withCurrentSubGoalCriteria(subgoalCriteria.isEmpty() ? null : subgoalCriteria)
-                // T1-GU: the stamp travels with the criteria it indexes. Refreshed alone, the criteria of a
-                // newly current subgoal were read with the previous subgoal's AUTHORED indices (2026-11-17: a
-                // build-fix subgoal stamped 5 of 5 AUTHORED reached the evaluator with only [1] advisory).
-                .withCurrentSubGoalAuthoredCriteria(subgoalCriteria.isEmpty() ? null
-                        : com.walpro.autobuilder.goal.CriteriaBinding.authoredIndices(current, subgoalCriteria.size()))
-                .withCurrentSubGoalParentId(parentId)
-                .withPlanRationale(planRationale)
                 .withRelatedAbandonedGoals(relatedAbandoned);
     }
 
+    private String rationaleOf(String goalId) {
+        GoalView goal = goalId == null ? null : goalTree.getGoalById(goalId);
+        return goal == null ? null : goal.getPlanning().rationale();
+    }
 }

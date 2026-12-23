@@ -229,7 +229,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void anUnconfirmedCriterionIsRefusedWithACriteriaItemOnTheSpecificationsWords() {
-        when(verifier.verifyCompletion(NO_TESTS_ASKED, List.of("an entry is stored"), output)).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(NO_TESTS_ASKED), org.mockito.ArgumentMatchers.eq(List.of("an entry is stored")), org.mockito.ArgumentMatchers.eq(output))).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification
                         .blocked("an entry is not stored", List.of("an entry is stored")));
 
@@ -245,7 +245,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void aVerificationWithoutAVerdictDefers() {
-        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.abstained());
 
         assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).get().isInstanceOf(ClosureVerdict.Deferral.class);
@@ -253,7 +253,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void criteriaOutsideTheTreeCompleteOnlyOnTheObjectiveMetByTheProjectsOwnTests() {
-        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification
                         .allClear(List.of("the other repository's measurements are reported")));
 
@@ -266,7 +266,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void allConfirmedLeavesTheDecisionToTheLedgerAndNoVerifierDecidesNothing() {
-        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
 
         assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).isEmpty();

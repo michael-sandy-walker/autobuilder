@@ -29,9 +29,13 @@ import static org.mockito.Mockito.*;
  */
 class CriteriaVerificationDecentralizedTest {
 
+    private static final com.walpro.autobuilder.port.CapabilityRunner.Scope SCOPE =
+            new com.walpro.autobuilder.port.CapabilityRunner.Scope("cycle-7", List.of("root"));
+
     private final LLMClient llm = mock(LLMClient.class);
     private final AgentGraphService graph = mock(AgentGraphService.class);
-    private final CriteriaVerificationService service = new CriteriaVerificationService(llm, graph);
+    private final BuiltInCriteriaJudge judge = new BuiltInCriteriaJudge(llm);
+    private final CriteriaVerificationService service = new CriteriaVerificationService(judge, com.walpro.autobuilder.port.CapabilityRunner.unrecorded(), graph);
     private final List<String> prompts = new ArrayList<>();
 
     private static final String A = "src/main/java/zeta/Inkwell.java";
@@ -42,7 +46,7 @@ class CriteriaVerificationDecentralizedTest {
     void setUp() {
         files.put(A, "package zeta;\npublic class Inkwell {\n    public int drops() { return 3; }\n" + "    // ink\n".repeat(300) + "}\n");
         files.put(B, "package zeta;\npublic class Nib {\n    public int width() { return 1; }\n" + "    // nib\n".repeat(300) + "}\n");
-        service.setFileBudgetChars(4_000);  // one file fits, both do not
+        judge.setFileBudgetChars(4_000);  // one file fits, both do not
     }
 
     private void answer(Function<String, String> byPrompt) {
@@ -60,7 +64,7 @@ class CriteriaVerificationDecentralizedTest {
     void aTreeThatDoesNotFitIsVerifiedPerCriterion_eachCallShowingItsFilesWholeAndReferencingTheRest() {
         answer(p -> "1. ✓ ok");
 
-        var result = service.verifyCompletion("ink", List.of("Inkwell holds three drops", "Nib is one wide"), files);
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("Inkwell holds three drops", "Nib is one wide"), files);
 
         assertThat(result.answered()).isTrue();
         assertThat(result.unconfirmed()).isEmpty();
@@ -74,10 +78,38 @@ class CriteriaVerificationDecentralizedTest {
     void aCriterionThatNeedsAReferencedFileIsAskedAgainWithItWhole() {
         answer(p -> p.contains("=== " + B + " ===") ? "1. ✓ ok" : "1. ? needs " + B);
 
-        var result = service.verifyCompletion("ink", List.of("Inkwell pours through the Nib"), Map.of(A, files.get(A), B, "package zeta;\npublic class Nib {}\n"));
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("Inkwell pours through the Nib"), Map.of(A, files.get(A), B, "package zeta;\npublic class Nib {}\n"));
 
         assertThat(result.answered()).isTrue();
         assertThat(result.unconfirmed()).isEmpty();
+    }
+
+    /** A criterion a reply leaves out is asked once more, by itself in one prompt; left out again, it is not judged. */
+    @Test
+    void aCriterionLeftOutOfTheReplyIsAskedOnceMoreByItself() {
+        judge.setFileBudgetChars(100_000);
+        List<String> two = List.of("Inkwell holds three drops", "Nib is one wide");
+        answer(p -> p.contains("Inkwell holds") ? "1. ✓ ok" : "1. ✗ too narrow");
+        assertThat(service.verifyCompletion(SCOPE, "ink", two, files).unconfirmedCriteria()).containsExactly("Nib is one wide");
+        assertThat(prompts).hasSize(2);
+        assertThat(prompts.get(1)).contains("1. Nib is one wide").doesNotContain("Inkwell holds three drops");
+
+        prompts.clear();
+        answer(p -> p.contains("Inkwell holds") ? "1. ✓ ok" : "I cannot say.");
+        assertThat(service.verifyCompletion(SCOPE, "ink", two, files).answered()).isFalse();
+        assertThat(prompts).hasSize(2);
+    }
+
+    @Test
+    void aCriterionLeftOutOfAPieceIsAskedAgainOnce() {
+        answer(p -> prompts.size() == 1 ? "nothing to say" : "1. ✓ ok");
+        assertThat(service.verifyCompletion(SCOPE, "ink", List.of("Inkwell holds three drops"), files).answered()).isTrue();
+        assertThat(prompts).hasSize(2);
+
+        prompts.clear();
+        answer(p -> "nothing to say");
+        assertThat(service.verifyCompletion(SCOPE, "ink", List.of("Inkwell holds three drops"), files).answered()).isFalse();
+        assertThat(prompts).hasSize(2);
     }
 
     @Test
@@ -85,7 +117,7 @@ class CriteriaVerificationDecentralizedTest {
         answer(p -> p.contains("declarations only):") && p.contains("<path>, <path>") ? "1. " + B
                 : p.contains("=== " + B + " ===") && !p.contains("=== " + A + " ===") ? "1. ✗ too narrow" : "1. ✓ ok");
 
-        var result = service.verifyCompletion("ink", List.of("the writing tip is one unit wide"), files);
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("the writing tip is one unit wide"), files);
 
         assertThat(result.unconfirmed()).isPresent();
         assertThat(prompts.get(0)).contains("declarations only");
@@ -93,13 +125,13 @@ class CriteriaVerificationDecentralizedTest {
 
     @Test
     void aPassOnCroppedFilesStillDefers_aFailStillBlocks() {
-        service.setFileBudgetChars(500);
+        judge.setFileBudgetChars(500);
         answer(p -> "1. ✓ ok");
-        assertThat(service.verifyCompletion("ink", List.of("Inkwell holds three drops"), files).answered()).isFalse();
+        assertThat(service.verifyCompletion(SCOPE, "ink", List.of("Inkwell holds three drops"), files).answered()).isFalse();
 
         prompts.clear();
         answer(p -> "1. ✗ no");
-        assertThat(service.verifyCompletion("ink", List.of("Inkwell holds three drops"), files).unconfirmed()).isPresent();
+        assertThat(service.verifyCompletion(SCOPE, "ink", List.of("Inkwell holds three drops"), files).unconfirmed()).isPresent();
     }
 
     /** Record first: a test claim the test run of this tree answers never reaches the model. */
@@ -109,10 +141,10 @@ class CriteriaVerificationDecentralizedTest {
         when(gate.freshReport()).thenReturn(Optional.of(new TestRunReport(4, 0, 0, 0, List.of(),
                 Map.of("zeta.InkwellTest", List.of(new TestRunReport.Case("pours", TestRunReport.Outcome.PASSED))))));
         ReflectionTestUtils.setField(service, "testRunGate", gate);
-        service.setFileBudgetChars(100_000);
+        judge.setFileBudgetChars(100_000);
         answer(p -> "1. ✓ ok");
 
-        var result = service.verifyCompletion("ink", List.of("every test in InkwellTest passes", "Nib is one wide"), files);
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("every test in InkwellTest passes", "Nib is one wide"), files);
 
         assertThat(result.unconfirmed()).isEmpty();
         assertThat(prompts).hasSize(1);
@@ -125,10 +157,10 @@ class CriteriaVerificationDecentralizedTest {
         when(gate.isLive()).thenReturn(true);
         when(gate.freshReport()).thenReturn(Optional.empty());
         ReflectionTestUtils.setField(service, "testRunGate", gate);
-        service.setFileBudgetChars(100_000);
+        judge.setFileBudgetChars(100_000);
         answer(p -> "1. ✓ ok");
 
-        var result = service.verifyCompletion("ink", List.of("InkwellTest passes"), files);
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("InkwellTest passes"), files);
 
         assertThat(result.answered()).isFalse();
         assertThat(prompts).isEmpty();
@@ -139,7 +171,7 @@ class CriteriaVerificationDecentralizedTest {
     void aCriterionAskingOnlyForAFileTheTreeLacksIsNamedOutsideTheTree_notLeftUnanswered() {
         answer(p -> p.contains("Inkwell holds three drops") ? "1. ✓ ok" : "1. ? needs tally_tool.py");
 
-        var result = service.verifyCompletion("ink",
+        var result = service.verifyCompletion(SCOPE, "ink",
                 List.of("Inkwell holds three drops", "the share measured by tally_tool.py is 18%"), files);
 
         assertThat(result.answered()).isTrue();
@@ -153,7 +185,7 @@ class CriteriaVerificationDecentralizedTest {
     void aBareNameOfATreeFileIsThatFile_askedAgainWhole() {
         answer(p -> p.contains("=== " + B + " ===") ? "1. ✓ ok" : "1. ? needs Nib.java");
 
-        var result = service.verifyCompletion("ink", List.of("Inkwell pours through the tip"),
+        var result = service.verifyCompletion(SCOPE, "ink", List.of("Inkwell pours through the tip"),
                 Map.of(A, files.get(A), B, "package zeta;\npublic class Nib {}\n"));
 
         assertThat(result.answered()).isTrue();
@@ -166,27 +198,27 @@ class CriteriaVerificationDecentralizedTest {
         String raw = "1. ? needs tally_tool.py\n2. ? needs Nib.java\n3. ? needs " + A
                 + "\n4. ? needs src/main/java/\n5. ? needs zeta\n6. ? needs PROJECT TEST RUN\n7. ? needs docs/notes"
                 + "\n8. ? needs src/main/java/zeta/Blotter.java\n9. ? needs tools/tally_tool.py";
-        assertThat(CriteriaVerificationService.absentNeeds(raw, 9, files))
+        assertThat(BuiltInCriteriaJudge.absentNeeds(raw, 9, files))
                 .as("a folder of the tree, a file missing from one of its folders, and anything not written as a file"
                         + " path, are not outside the tree").containsOnlyKeys(1, 9);
-        assertThat(CriteriaVerificationService.looksLikeFile("scripts/tally_tool.py")).isTrue();
-        assertThat(CriteriaVerificationService.looksLikeFile("PROJECT TEST RUN")).isFalse();
-        assertThat(CriteriaVerificationService.looksLikeFile(".gitignore")).isFalse();
-        assertThat(CriteriaVerificationService.parseNeeds(raw, 9, files)).containsOnlyKeys(2, 3);
+        assertThat(BuiltInCriteriaJudge.looksLikeFile("scripts/tally_tool.py")).isTrue();
+        assertThat(BuiltInCriteriaJudge.looksLikeFile("PROJECT TEST RUN")).isFalse();
+        assertThat(BuiltInCriteriaJudge.looksLikeFile(".gitignore")).isFalse();
+        assertThat(BuiltInCriteriaJudge.parseNeeds(raw, 9, files)).containsOnlyKeys(2, 3);
     }
 
     /** A second opinion leaves the cache of this code state unread: rule-extraction run 2026-10-19_12-46-09. */
     @Test
     void aSecondOpinionIsAskedAfresh_theCachedVerdictUnread() {
-        service.setFileBudgetChars(100_000);
+        judge.setFileBudgetChars(100_000);
         when(graph.findCriterionResults(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(Map.of(com.walpro.autobuilder.graph.evaluation.CriterionResultEntity.keyOf("Nib is one wide"), false));
         answer(p -> "1. ✓ ok");
 
-        assertThat(service.verifyCompletion("ink", List.of("Nib is one wide"), files).unconfirmed()).isPresent();
+        assertThat(service.verifyCompletion(SCOPE, "ink", List.of("Nib is one wide"), files).unconfirmed()).isPresent();
         assertThat(prompts).as("answered by the cache").isEmpty();
 
-        var second = service.verifySecondOpinion("ink", List.of("Nib is one wide"), files);
+        var second = service.verifySecondOpinion(SCOPE, "ink", List.of("Nib is one wide"), files);
         assertThat(second.answered()).isTrue();
         assertThat(second.unconfirmed()).isEmpty();
         assertThat(prompts).hasSize(1);

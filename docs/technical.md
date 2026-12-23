@@ -471,6 +471,7 @@ the run's `pausedReason` and in the run end report. The brakes:
 | `planner-output-truncated` | the planner's answer was cut and could not be recovered |
 | `null-subgoal-halt` | no current subgoal can be established |
 | `llm-circuit-breaker` | the model endpoint kept failing (section 12) |
+| `verifier-withdrawn`, `criteria-judge-withdrawn` | someone withdrew that capability in the project journal: nothing can be merged, or no goal closed, until it is allowed again |
 | `user-pause`, `user-edit` | the operator paused, or changed state by hand |
 
 **Rewind instead of dying** (`RewindPolicy`). At the halt edge, before stopping, a run that is no longer landing

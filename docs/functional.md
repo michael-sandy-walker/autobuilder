@@ -456,7 +456,7 @@ What it does on its own when work does not go smoothly -- each of these shows up
 |---|---|
 | `GOAL_FULFILLED` | every obligation was confirmed and the completion checks passed (the project assembles, its tests pass, and it starts and answers the way the specification says) |
 | `GOAL_EXHAUSTED` | the work items ran out without fulfilling the goal |
-| `honest-halt:<reason>` | the loop stopped itself because it was not converging, and says on what -- e.g. `root-convergence-stall` (no subgoal completed for a stretch while no work landed), `exhaustion-runaway` (subgoals kept being given up), `build-blocked-deadlock`, `empty-backlog-injection-limit`, `llm-circuit-breaker` (the model endpoint kept failing), `verifier-withdrawn` (someone withdrew the verifier in the project journal, so nothing can be merged or closed until one is allowed again) |
+| `honest-halt:<reason>` | the loop stopped itself because it was not converging, and says on what -- e.g. `root-convergence-stall` (no subgoal completed for a stretch while no work landed), `exhaustion-runaway` (subgoals kept being given up), `build-blocked-deadlock`, `empty-backlog-injection-limit`, `llm-circuit-breaker` (the model endpoint kept failing), `verifier-withdrawn` (someone withdrew the verifier in the project journal, so nothing can be merged or closed until one is allowed again), `criteria-judge-withdrawn` (the same for the criteria judge: no goal can be closed) |
 | `deadline` / `operator-stop` | the time budget ran out, or the run was paused from outside |
 
 A run's verdict is the loop's own. To know whether the project really does what you specified, check it

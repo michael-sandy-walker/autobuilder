@@ -693,10 +693,10 @@ class ProjectKernelTest {
         var planner = planner(files, goalCommands(kernel));
         var holds = new java.util.HashSet<>(List.of("Records a debit"));
         var verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
-        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap())).thenAnswer(call -> {
-            List<String> asked = call.getArgument(1);
+        when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap())).thenAnswer(call -> {
+            List<String> asked = call.getArgument(2);
             var unconfirmed = asked.stream().filter(criterion -> !holds.contains(criterion)).toList();
             return unconfirmed.isEmpty() ? CriteriaVerificationService.CompletionVerification.allClear()
                     : CriteriaVerificationService.CompletionVerification.blocked("not observed", unconfirmed);
@@ -719,7 +719,7 @@ class ProjectKernelTest {
         // The debit evidence from before the revision does not close it.
         Progression.of(planner).applyGoalProgress("child", GoalProgressState.FULFILLED, "debit still observed");
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
-        org.mockito.Mockito.verify(verifier).verifySecondOpinion(anyString(),
+        org.mockito.Mockito.verify(verifier).verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(),
                 org.mockito.ArgumentMatchers.eq(List.of("Records a debit", "Records a credit")), anyMap());
 
         holds.add("Records a credit");
@@ -754,9 +754,9 @@ class ProjectKernelTest {
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
         var verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
-        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
+        when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked("not confirmed", List.of(defect)));
         planner.setCriteriaVerificationService(verifier);
         boolean[] servesCleanly = {false};
@@ -797,7 +797,7 @@ class ProjectKernelTest {
         assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(kernelStatus("gate")).isEqualTo(GoalStatus.FULFILLED);
         org.mockito.Mockito.verify(verifier, org.mockito.Mockito.times(2))
-                .verifySecondOpinion(anyString(), anyList(), anyMap());
+                .verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap());
     }
 
     private static java.util.Map<String, String> publishedInputs(FileService files) {
@@ -1050,9 +1050,9 @@ class ProjectKernelTest {
     private GoalFixture planner(FileService files, com.walpro.autobuilder.goal.GoalLifecycleCommands definitions) throws Exception {
         var planner = new GoalFixture(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties(), definitions);
         var verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
-        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
+        when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
         planner.setCriteriaVerificationService(verifier);
         com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();

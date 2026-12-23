@@ -271,7 +271,7 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.verification.file-budget-chars` | A budget for the whole FILES block, not a per-file line count. | `120000` |  | `CriteriaVerificationService` |
+| `autobuilder.verification.file-budget-chars` | A budget for the whole FILES block, not a per-file line count. | `120000` |  | `BuiltInCriteriaJudge`, `CriteriaVerificationService` |
 
 ## `file.base-path`
 

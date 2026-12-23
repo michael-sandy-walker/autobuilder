@@ -55,6 +55,7 @@ class ClosureRefutationRepairScenarioTest {
     /** The evaluator's reading: every criterion met. This is the claim execution will refute. */
     private static void evaluatorSaysAllMet(ControlLoopScenarioHarness h) {
         when(h.verifier.verifyAndRecord(any(), any())).thenReturn(Map.of(1, true, 2, true));
+        when(h.verifier.verifyForPromotion(any(), any())).thenReturn(Map.of(1, true, 2, true));
     }
 
     private static ControlLoopScenarioHarness armed() {

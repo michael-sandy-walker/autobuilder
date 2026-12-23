@@ -1,22 +1,21 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.port.ModelPort;
+import com.walpro.autobuilder.capability.api.CriteriaJudgementCapability;
+import com.walpro.autobuilder.capability.api.CriteriaJudgementCapability.Section;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -26,8 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * T4-BP step 1: per-criterion verification on the {@code #NoDiff} route. The null-eval
@@ -37,6 +34,9 @@ import java.util.regex.Pattern;
  * criteria against the <i>current</i> output files — and persists the results as
  * {@code CriterionResult} nodes (with the T4-BP-2 stable {@code criterionKey}), so the graph
  * accumulates pass/fail observations for subgoals that never merge.
+ *
+ * <p>T4-ME: the host of criteria judgement. It answers from the records and from what it remembers of an unchanged tree,
+ * asks the {@link CriteriaJudgementCapability} for the rest, and says what the verdicts mean for a closure.
  *
  * <p>Originally recording-only; since run 18 (2026-07-06) the #NoDiff route also GATES on the
  * result — a fresh unmet criterion refuses the promotion (see CycleCoordinator), because a
@@ -48,84 +48,35 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "the field held here is a per-run cost counter; the criterion results themselves go "
                 + "to the graph")
 public class CriteriaVerificationService {
 
+    /** The files the test-run block names, and the characters it may take a tenth of; the judge fits its own prompts. */
     static final int MAX_FILES = 25;
-
-    /**
-     * T2-FI: a budget for the whole FILES block, not a per-file line count.
-     *
-     * <p>The cap it replaces was {@code MAX_LINES_PER_FILE = 150}, and it manufactured a false
-     * completion. Run {@code 2026-09-11_16-27-02} asked whether the tool prints the malformed row's
-     * physical line; {@code Main.java} is 215 lines and {@code countPhysicalLines} — the method that
-     * computes the number — is at 200, so the model saw the CALL SITE and never the body. It filled
-     * the gap from the requirement text and answered met. Proven by ablation, same model, same
-     * prompt, temperature 0, 5 samples each way: cropped it says {@code line 2} (the specification's
-     * value), whole it says {@code line 1} (what the artifact really prints).
-     *
-     * <p><b>Why a character budget and why this default.</b> A per-file line cap crops the largest
-     * file, which is the one a behavioural criterion is usually about, while leaving small files
-     * whole — it spends the allowance in exactly the wrong order. The default is set against
-     * measured facts rather than taste: the four targets' entire Java sources are 8.3k, 15.8k, 8.1k
-     * and 7.3k characters, so this is roughly eight times the largest project the loop has ever
-     * evolved, and about 30k tokens against the configured model's measured 262,144-token context.
-     * Truncation should therefore be rare — which is what makes refusing to close on it safe rather
-     * than a wall ([[feedback-relative-thresholds]]).
-     */
     @Value("${autobuilder.verification.file-budget-chars:120000}")
-    @Setter
     private int fileBudgetChars = 120_000;
 
-    private static final Pattern ASSESSMENT_LINE =
-            Pattern.compile("(?m)^\\s*(\\d+)\\.\\s*([✓✗])\\s*(.+)$");
-    /** T6-T: "N. ? needs <path>[, <path>]" -- the criterion cannot be judged without a file that was only referenced. */
-    private static final Pattern NEEDS_LINE = Pattern.compile("(?m)^\\s*(\\d+)\\.\\s*\\?\\s*needs?:?\\s+(.+)$");
-    /** T6-T: "N. <path>, <path>" or "N. none" -- the locating pass's answer. */
-    private static final Pattern LOCATE_LINE = Pattern.compile("(?m)^\\s*(\\d+)\\.\\s*(.+)$");
-    /** T6-T: rounds of the decentralized verification -- the first, and the ones answering "? needs". */
-    static final int MAX_ROUNDS = 3;
+    private final CriteriaJudgementCapability judge;
+    private final CapabilityRunner runner;
+    private final AgentGraphService agentGraphService;
 
-    /**
-     * T6-T: the deployed context, so the file budget is a share of what the model can read rather than a constant
-     * that outgrew it (120,000 characters against a 32k-token window: the 2026-10-06 closure prompt was 128,000).
-     * Optional; absent, the configured budget stands.
-     */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.client.PromptTokenBudget promptTokenBudget;
-
-    /** The characters the files may take, after {@code otherChars} of prompt around them. */
-    int fileBudget(int otherChars) {
-        int budget = fileBudgetChars > 0 ? fileBudgetChars : Integer.MAX_VALUE;
-        if (promptTokenBudget != null) {
-            long fromContext = (long) promptTokenBudget.promptHeadroomTokens() * 4 - otherChars - SYSTEM_PROMPT.length();
-            budget = (int) Math.max(0, Math.min(budget, fromContext));
+    public CriteriaVerificationService(CriteriaJudgementCapability judge, CapabilityRunner runner,
+                                       AgentGraphService agentGraphService) {
+        if (!judge.descriptor().contracts().contains(CriteriaJudgementCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Criteria judge " + judge.descriptor().reference()
+                    + " does not answer the criteria judgement contract " + CriteriaJudgementCapability.CONTRACT);
         }
-        return budget;
+        this.judge = judge;
+        this.runner = runner;
+        this.agentGraphService = agentGraphService;
     }
 
-    private static final String SYSTEM_PROMPT = """
-            You verify whether acceptance criteria are satisfied by the current state of a codebase.
-            Assess only what the shown files actually implement. Answer strictly in the requested format with no extra commentary.
-
-            BEHAVIOURAL GRADING RULE: when a requirement names internal structure (a specific
-            method, field, class, or helper name), grade the observable behaviour that requirement
-            implies, NOT the literal identifier. The implementation may choose any internal shape that
-            produces the behaviour. Example: "ServiceX.findItemsByOwner() correctly retrieves items"
-            is satisfied by ANY code path that retrieves items for an owner, regardless of method name.
-            Grade ✗ only when the behaviour itself is absent from the shown files.
-
-            TEST RUN RULE: when a PROJECT TEST RUN section is present, it is an OBSERVATION of the
-            project's own tests executing on exactly these files, not a claim. Judge any requirement
-            about tests running or passing from it, never by predicting outcomes from the source.
-            """;
-
-    private final ModelPort llmClient;
-    private final AgentGraphService agentGraphService;
+    /** Why the project journal does not let the judge be asked, as after a revocation; empty when it does. */
+    public Optional<String> withheld() {
+        return runner.withheld(judge);
+    }
 
     /**
      * T4-BS: structural wiring facts for the prompt — optional so the coverage consumer and the
@@ -151,6 +102,13 @@ public class CriteriaVerificationService {
                 context.currentSubGoalCriteria(), context.currentSubGoalDescription());
     }
 
+    /** As {@link #verifyAndRecord(CycleContextData, String)}, for a subgoal that closes on the answer: an attempt for it. */
+    public Map<Integer, Boolean> verifyForPromotion(CycleContextData context, String subGoalId) {
+        if (context == null) return Map.of();
+        return verifyAndRecord(context, subGoalId, context.currentSubGoalCriteria(), context.currentSubGoalDescription(),
+                CapabilityRunner.Scope.of(context));
+    }
+
     /**
      * T2-EH: as {@link #verifyAndRecord(CycleContextData, String)} but with the criteria and
      * description supplied explicitly, so the convergence-stall verify-before-pause can verify
@@ -160,6 +118,11 @@ public class CriteriaVerificationService {
      */
     public Map<Integer, Boolean> verifyAndRecord(CycleContextData context, String subGoalId,
                                                  List<String> criteria, String description) {
+        return verifyAndRecord(context, subGoalId, criteria, description, null);
+    }
+
+    private Map<Integer, Boolean> verifyAndRecord(CycleContextData context, String subGoalId, List<String> criteria,
+                                                  String description, CapabilityRunner.Scope scope) {
         if (context == null || subGoalId == null) return Map.of();
         if (criteria == null || criteria.isEmpty()) {
             // Criteria-less subgoal: the description itself is the only requirement statement
@@ -184,16 +147,11 @@ public class CriteriaVerificationService {
         // exceeded" ✗ while its strictly-stronger sibling passed in the same answer) — the
         // banked ✗ then walled the subgoal and the root gave up on finished work. The
         // completion gate fixed this exact class by supplying wiring facts; same facts here.
-        String structuralNotes = wiringFactsAnalyzer != null
-                ? wiringFactsAnalyzer.asPromptBlock(output) : null;
-        Assessment assessment = verifyFeatures(description, criteria, output, structuralNotes);
-        // T2-FI: same rule as the completion edge, for the same reason one level down. These
-        // verdicts are BANKED — recorded to the graph as this subgoal's per-criterion truth — so a
-        // pass formed on a cropped file would outlive the prompt that produced it and be read later
-        // as a verified observation. Empty is this method's contract for "nothing observed".
-        if (!assessment.evidenceComplete()) {
-            log.warn("T2-FI: not banking criteria for {} — the prompt did not carry all the evidence ({})",
-                    subGoalId, assessment.gaps());
+        Assessment assessment = judge(description, criteria, output, wiringFacts(output), context.cycleName(), scope);
+        // T2-FI: verdicts here are BANKED as the subgoal's truth, and callers read an answer without a "not met" as
+        // every criterion met. So with a criterion not judged, only an answer that refuses is given; otherwise none is.
+        if (!assessment.evidenceComplete() && !assessment.passMap().containsValue(Boolean.FALSE)) {
+            log.warn("T2-FI: not banking criteria for {} -- not every one was judged ({})", subGoalId, assessment.gaps());
             return Map.of();
         }
         Map<Integer, Boolean> passMap = assessment.passMap();
@@ -226,7 +184,7 @@ public class CriteriaVerificationService {
      */
     public Map<Integer, Boolean> verifyFeatures(String subjectDescription, List<String> features,
                                                 Map<String, String> outputFiles) {
-        Assessment a = verifyFeatures(subjectDescription, features, outputFiles, null);
+        Assessment a = judge(subjectDescription, features, outputFiles, List.of(), "features", null);
         // T2-FI: a verdict on cropped evidence is not an observation. Empty is this method's own
         // contract for "nothing observed", and every caller already treats it that way, so an
         // incomplete view degrades to silence instead of arriving as a confident answer.
@@ -234,392 +192,60 @@ public class CriteriaVerificationService {
     }
 
     /**
-     * T4-BS: as {@link #verifyFeatures(String, List, Map)} but with an optional structural-wiring
-     * notes block appended to the prompt (the completion gate supplies it; other consumers pass null).
+     * The judge's verdicts on {@code features}, with what the loop observed of the files. {@code scope} is what the
+     * judgement is an attempt for; null when no goal closes on it.
      */
-    private Assessment verifyFeatures(String subjectDescription, List<String> features,
-                                                Map<String, String> allFiles, String structuralNotes) {
-        if (features == null || features.isEmpty()
-                || allFiles == null || allFiles.isEmpty()) {
-            return Assessment.none();
-        }
-        Map<String, String> outputFiles = withoutDerivedTests(allFiles);
-        int frozen = allFiles.size() - outputFiles.size();
+    private Assessment judge(String subject, List<String> features, Map<String, String> allFiles,
+                             List<Section> observations, String cycle, CapabilityRunner.Scope scope) {
+        if (features == null || features.isEmpty() || allFiles == null || allFiles.isEmpty()) return Assessment.none();
+        Map<String, String> files = withoutDerivedTests(allFiles);
+        List<Section> sections = new ArrayList<>(observations);
+        int frozen = allFiles.size() - files.size();
         if (frozen > 0) {
             String note = frozen + " test file(s) written from the requirements' wording before the change are in the"
                     + " tree and not shown here; they run with the project's tests.";
-            structuralNotes = structuralNotes == null || structuralNotes.isBlank() ? note : structuralNotes + "\n" + note;
+            var last = sections.isEmpty() ? null : sections.removeLast();
+            sections.add(last == null ? new Section("tests left out", note) : new Section(last.name(), last.text() + "\n" + note));
         }
-        Evidence evidence = buildPrompt(subjectDescription, features, outputFiles, structuralNotes);
-        if (!evidence.complete()) {
-            // T6-T: the tree does not fit -- verify it in pieces that do, the rest referenced by outline.
-            log.info("T6-T: the files do not fit one verification prompt ({}) -- verifying per criterion, the rest"
-                    + " of the tree referenced", evidence.describeGaps());
-            return verifyDecentralized(subjectDescription, features, outputFiles, structuralNotes);
-        }
-        String response;
-        try {
-            List<Message> messages = List.of(
-                    new Message("system", SYSTEM_PROMPT),
-                    new Message("user", evidence.prompt()));
-            ResponseEntity<ChatResponse> r;
-            try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("criteria-verification")) {
-                r = llmClient.ask(messages);
-            }
-            response = r.getBody() != null ? r.getBody().getFirstContent() : null;
-        } catch (Exception e) {
-            log.warn("T4-BP-1: verification LLM call failed ({}) — no observation recorded", e.getMessage());
+        var request = new CriteriaJudgementCapability.Request(subject, features, files, sections, cycle);
+        var asked = scope == null ? CapabilityRunner.unrecorded() : runner;
+        var withheld = withheld();
+        if (withheld.isPresent()) {
+            log.warn("T4-ME: no criterion is judged: {}", withheld.get());
             return Assessment.none();
         }
-        if (response == null || response.isBlank()) return Assessment.none();
-
-        Map<Integer, Boolean> passMap = parse(response, features.size());
-        if (passMap.isEmpty()) {
-            log.warn("T4-BP-1: unparseable verification response — no observation recorded");
-        }
-        return new Assessment(passMap, evidence.complete(), evidence.describeGaps(), Map.of());
-    }
-
-    /**
-     * T6-T: verification of a tree too large for one prompt (the user's direction, 2026-10-06: "split it up and
-     * process it in such a way that it can fit the context window while the other part of the tree gets only
-     * referenced").
-     *
-     * <p>Each criterion has HOME files: the files whose class it names, those a locating pass over the outlines
-     * points to when it names none, and those it asks for. Criteria are packed into calls whose home files fit
-     * whole; every other file is shown only as its outline (path and declarations). A criterion is answered
-     * ✓, ✗, or "? needs &lt;path&gt;", and a "needs" answer is asked again with that file whole, for at most
-     * {@link #MAX_ROUNDS} rounds.
-     *
-     * <p>T2-FI's rule holds per call: a ✓ counts only from a call that showed its files whole; a ✗ counts from
-     * any call (the asymmetry: a wrong block costs cycles, a wrong pass a false completion). The evidence is
-     * complete when every criterion has a counted verdict.
-     */
-    private Assessment verifyDecentralized(String subject, List<String> features, Map<String, String> files,
-                                           String structuralNotes) {
-        Map<Integer, java.util.LinkedHashSet<String>> home = new LinkedHashMap<>();
-        List<Integer> unhomed = new ArrayList<>();
-        for (int i = 1; i <= features.size(); i++) {
-            java.util.LinkedHashSet<String> named = namedFiles(features.get(i - 1), files);
-            home.put(i, named);
-            if (named.isEmpty()) unhomed.add(i);
-        }
-        if (!unhomed.isEmpty()) locate(subject, features, unhomed, files, home);
-        for (int i : unhomed) {
-            if (home.get(i).isEmpty()) home.get(i).addAll(files.keySet()); // nothing located: the whole tree, as before
-        }
-
-        Map<Integer, Boolean> counted = new LinkedHashMap<>();
-        Map<Integer, List<String>> outsideTree = new LinkedHashMap<>();
-        List<String> gaps = new ArrayList<>();
-        List<Integer> pending = new ArrayList<>(home.keySet());
-        for (int round = 0; round < MAX_ROUNDS && !pending.isEmpty(); round++) {
-            List<Integer> again = new ArrayList<>();
-            for (List<Integer> batch : pack(pending, home, files, structuralNotes)) {
-                java.util.LinkedHashSet<String> whole = new java.util.LinkedHashSet<>();
-                for (int i : batch) whole.addAll(home.get(i));
-                Evidence ev = buildBatchPrompt(subject, features, batch, files, whole, structuralNotes);
-                String response = ask(ev.prompt());
-                if (response == null) continue;
-                Map<Integer, Boolean> verdicts = parse(response, batch.size());
-                Map<Integer, List<String>> needs = parseNeeds(response, batch.size(), files);
-                Map<Integer, List<String>> absent = absentNeeds(response, batch.size(), files);
-                for (int k = 1; k <= batch.size(); k++) {
-                    int criterion = batch.get(k - 1);
-                    Boolean v = verdicts.get(k);
-                    if (Boolean.FALSE.equals(v) || (Boolean.TRUE.equals(v) && ev.complete())) {
-                        counted.put(criterion, v);
-                    } else if (needs.containsKey(k) && home.get(criterion).addAll(needs.get(k))) {
-                        again.add(criterion);
-                    } else if (v == null && !needs.containsKey(k) && absent.containsKey(k)) {
-                        // T6-T: it asks only for files this tree does not have -- the criterion is about something
-                        // outside the tree (rule-extraction run 2026-10-19_01-35-23: "the line count in
-                        // module_closures.py is 14,814", a measurement of another repository copied from the
-                        // ticket). Asking again cannot answer it, and leaving it unanswered deferred every closure.
-                        outsideTree.put(criterion, absent.get(k));
-                    } else if (Boolean.TRUE.equals(v)) {
-                        gaps.add("criterion " + criterion + " passed on cropped files (" + ev.describeGaps() + ")");
-                    }
-                }
+        var result = asked.run(judge, request, scope == null ? new CapabilityRunner.Scope(cycle, List.of()) : scope,
+                answer -> answer instanceof CriteriaJudgementCapability.Judged);
+        return switch (result) {
+            case CapabilityResult.Success<CriteriaJudgementCapability.Answer> success -> assessmentOf(success.output(), features.size());
+            case CapabilityResult.Failure<CriteriaJudgementCapability.Answer> failure -> {
+                log.warn("T4-ME: no criterion was judged: {}", failure.explanation());
+                yield Assessment.none();
             }
-            pending = again;
-        }
-        List<Integer> unanswered = new ArrayList<>();
-        for (int i : home.keySet()) if (!counted.containsKey(i) && !outsideTree.containsKey(i)) unanswered.add(i);
-        if (!unanswered.isEmpty()) gaps.add("no counted verdict for criteria " + unanswered);
-        if (!outsideTree.isEmpty()) gaps.add("criteria " + outsideTree.keySet() + " ask only for files this tree does not have");
-        log.info("T6-T: decentralized verification -- {} of {} criteria answered on whole files{}", counted.size(),
-                features.size(), gaps.isEmpty() ? "" : " (" + String.join("; ", gaps) + ")");
-        return new Assessment(counted, unanswered.isEmpty(), String.join("; ", gaps), outsideTree);
+        };
     }
 
-    /** The files whose class a criterion names, as a word -- main sources before tests. */
-    static java.util.LinkedHashSet<String> namedFiles(String criterion, Map<String, String> files) {
-        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        if (criterion == null) return out;
-        List<String> paths = new ArrayList<>(files.keySet());
-        paths.sort(java.util.Comparator.comparing((String p) -> p.replace('\\', '/').contains("/src/test/")
-                || p.replace('\\', '/').startsWith("src/test/")));
-        for (String path : paths) {
-            String p = path.replace('\\', '/');
-            if (!p.endsWith(".java")) continue;
-            String simple = p.substring(p.lastIndexOf('/') + 1, p.length() - ".java".length());
-            if (Pattern.compile("\\b" + Pattern.quote(simple) + "\\b").matcher(criterion).find()) out.add(path);
-        }
-        return out;
-    }
-
-    /** Criteria into calls whose home files fit whole beside the outline of the rest; a criterion too large goes alone. */
-    private List<List<Integer>> pack(List<Integer> criteria, Map<Integer, java.util.LinkedHashSet<String>> home,
-                                     Map<String, String> files, String structuralNotes) {
-        int notes = structuralNotes == null ? 0 : structuralNotes.length();
-        int budget = fileBudget(notes + 2_000);
-        List<List<Integer>> batches = new ArrayList<>();
-        List<Integer> current = new ArrayList<>();
-        java.util.Set<String> shown = new java.util.HashSet<>();
-        int used = 0;
-        for (int c : criteria) {
-            int add = 0;
-            for (String f : home.get(c)) if (!shown.contains(f)) add += files.getOrDefault(f, "").length();
-            int outline = outlineChars(files, shown, home.get(c));
-            if (!current.isEmpty() && used + add + outline > budget) {
-                batches.add(current);
-                current = new ArrayList<>();
-                shown = new java.util.HashSet<>();
-                used = 0;
-                add = 0;
-                for (String f : home.get(c)) add += files.getOrDefault(f, "").length();
-            }
-            current.add(c);
-            shown.addAll(home.get(c));
-            used += add;
-        }
-        if (!current.isEmpty()) batches.add(current);
-        return batches;
-    }
-
-    private static int outlineChars(Map<String, String> files, java.util.Set<String> shown, java.util.Set<String> adding) {
-        int n = 0;
-        for (String f : files.keySet()) if (!shown.contains(f) && !adding.contains(f)) n += f.length() + 60;
-        return n;
-    }
-
-    /** One call of the decentralized verification: its criteria (numbered 1..k), its files whole, the rest outlined. */
-    private Evidence buildBatchPrompt(String subject, List<String> features, List<Integer> batch, Map<String, String> files,
-                                      java.util.Set<String> whole, String structuralNotes) {
-        StringBuilder sb = new StringBuilder("GOAL:\n").append(subject != null ? subject : "(none)").append("\n\nREQUIREMENTS:\n");
-        for (int k = 0; k < batch.size(); k++) sb.append(k + 1).append(". ").append(features.get(batch.get(k) - 1)).append("\n");
-        if (structuralNotes != null && !structuralNotes.isBlank()) sb.append("\n").append(structuralNotes.strip()).append("\n");
-        StringBuilder outline = new StringBuilder("\nREFERENCED, NOT SHOWN (the rest of the project: each file's declarations only):\n");
-        for (Map.Entry<String, String> e : files.entrySet()) {
-            if (whole.contains(e.getKey())) continue;
-            List<String> decls = com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
-            outline.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
-                    decls.subList(0, Math.min(12, decls.size()))).replaceAll("\\s+", " ")).append("\n");
-        }
-        int budget = fileBudget(sb.length() + outline.length() + 800);
-        if (outline.length() > budget / 4) {         // a large tree: its paths only, so the files keep the room
-            outline = new StringBuilder("\nREFERENCED, NOT SHOWN (the rest of the project):\n");
-            for (String f : files.keySet()) if (!whole.contains(f)) outline.append("  ").append(f).append("\n");
-            budget = fileBudget(sb.length() + outline.length() + 800);
-        }
-        sb.append("\nSHOWN WHOLE (the files these requirements are about):\n");
-        List<String> cropped = new ArrayList<>();
-        List<Map.Entry<String, String>> shown = new ArrayList<>();
-        for (String f : whole) shown.add(Map.entry(f, files.getOrDefault(f, "")));
-        appendFiles(sb, shown, budget, cropped);
-        sb.append(outline);
-        sb.append("""
-
-                For EACH requirement, answer with exactly one line:
-                <requirement number>. ✓ <requirement text>   (when the shown files satisfy it)
-                <requirement number>. ✗ <requirement text>   (when they do not)
-                <requirement number>. ? needs <path>         (when you cannot judge it without a file listed under REFERENCED)
-                """);
-        return new Evidence(sb.toString(), List.copyOf(cropped), 0);
-    }
-
-    /** The note a file cropped to the room left ends with, at most this long. */
-    private static final int CROP_NOTE_CHARS = 48;
-
-    /**
-     * Appends {@code files} within {@code budget} characters, each file's heading counted (T1-ID: 283 files' headings
-     * uncounted put a prompt 5,000 tokens over the window, which the model server then cut to its last half). A file
-     * that does not fit whole is cropped to the room left -- a partial view is still worth something to a criterion
-     * about another part of it -- and once not even a heading fits, the rest are counted in one line. Every file not
-     * shown whole is added to {@code cropped}, so a verdict on them is never taken for one on complete evidence.
-     */
-    static void appendFiles(StringBuilder sb, List<Map.Entry<String, String>> files, int budget, List<String> cropped) {
-        int remaining = budget;
-        for (int i = 0; i < files.size(); i++) {
-            String path = files.get(i).getKey();
-            String content = files.get(i).getValue();
-            String heading = "=== " + path + " ===\n";
-            if (remaining < heading.length() + CROP_NOTE_CHARS) {
-                for (int j = i; j < files.size(); j++) cropped.add(files.get(j).getKey());
-                sb.append("... (").append(files.size() - i).append(" further file(s) not shown: no room left in this"
-                        + " prompt)\n");
-                return;
-            }
-            sb.append(heading);
-            remaining -= heading.length();
-            if (content.length() + 1 <= remaining) {
-                sb.append(content).append("\n");
-                remaining -= content.length() + 1;
-            } else {
-                int keep = Math.max(0, remaining - CROP_NOTE_CHARS);
-                sb.append(content, 0, keep).append("\n... (").append(content.length() - keep)
-                        .append(" characters truncated)\n");
-                cropped.add(path);
-                remaining = 0;
+    private static Assessment assessmentOf(CriteriaJudgementCapability.Answer answer, int asked) {
+        if (!(answer instanceof CriteriaJudgementCapability.Judged judged)) return Assessment.none();
+        Map<Integer, Boolean> passed = new LinkedHashMap<>();
+        Map<Integer, List<String>> outside = new LinkedHashMap<>();
+        List<String> open = new ArrayList<>();
+        for (int i = 1; i <= asked; i++) {
+            var verdict = i <= judged.verdicts().size() ? judged.verdicts().get(i - 1)
+                    : new CriteriaJudgementCapability.NotJudged("the judge gave no verdict on it");
+            switch (verdict) {
+                case CriteriaJudgementCapability.Met met -> passed.put(i, true);
+                case CriteriaJudgementCapability.NotMet notMet -> passed.put(i, false);
+                case CriteriaJudgementCapability.OutsideTheFiles o -> outside.put(i, o.asksFor());
+                case CriteriaJudgementCapability.NotJudged n -> open.add("criterion " + i + ": " + n.why());
             }
         }
+        return new Assessment(passed, open.isEmpty(), String.join("; ", open), outside);
     }
 
-    /** The locating pass: from the outlines alone, which files each unhomed criterion is about. */
-    private void locate(String subject, List<String> features, List<Integer> unhomed, Map<String, String> files,
-                        Map<Integer, java.util.LinkedHashSet<String>> home) {
-        StringBuilder sb = new StringBuilder("GOAL:\n").append(subject != null ? subject : "(none)").append("\n\nREQUIREMENTS:\n");
-        for (int k = 0; k < unhomed.size(); k++) sb.append(k + 1).append(". ").append(features.get(unhomed.get(k) - 1)).append("\n");
-        // T1-ID: the list is bounded like the batch prompt's outline -- declarations, else paths only, else as many
-        // paths as fit and a count of the rest -- so a large tree never sends this pass over the window.
-        StringBuilder listing = new StringBuilder("\nPROJECT FILES (declarations only):\n");
-        for (Map.Entry<String, String> e : files.entrySet()) {
-            List<String> decls = com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
-            listing.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
-                    decls.subList(0, Math.min(12, decls.size()))).replaceAll("\\s+", " ")).append("\n");
-        }
-        int room = fileBudget(sb.length() + 600);
-        if (listing.length() > room) {
-            listing = new StringBuilder("\nPROJECT FILES (paths only -- the project is larger than this prompt can outline):\n");
-            int listed = 0;
-            for (String path : files.keySet()) {
-                if (listing.length() + path.length() + 3 > room - 80) break;
-                listing.append("  ").append(path).append("\n");
-                listed++;
-            }
-            if (listed < files.size()) {
-                listing.append("  ... (").append(files.size() - listed).append(" further files not listed: no room)\n");
-            }
-        }
-        sb.append(listing);
-        sb.append("""
-
-                For EACH requirement, answer with exactly one line naming the files (paths exactly as listed, at most 4)
-                that implement it or are needed to judge it:
-                <requirement number>. <path>, <path>
-                or
-                <requirement number>. none
-                """);
-        String response = ask(sb.toString());
-        if (response == null) return;
-        Matcher m = LOCATE_LINE.matcher(response);
-        while (m.find()) {
-            int k = Integer.parseInt(m.group(1));
-            if (k < 1 || k > unhomed.size()) continue;
-            for (String part : m.group(2).split(",")) {
-                String path = part.strip().replaceAll("^`|`$", "");
-                if (files.containsKey(path)) home.get(unhomed.get(k - 1)).add(path);
-            }
-        }
-    }
-
-    /** "N. ? needs a, b" lines, keeping only paths that are files of the tree (a bare file name naming exactly one). */
-    static Map<Integer, List<String>> parseNeeds(String raw, int count, Map<String, String> files) {
-        return needs(raw, count, files, true);
-    }
-
-    /**
-     * "N. ? needs a, b" lines, keeping only the names that are no file of the tree -- neither a path of it, nor the
-     * file name of any of its files, nor a folder holding any of them. A name that matches some file by its name alone
-     * is a file the model did not spell out, and a folder of the tree ("? needs src/test", rule-extraction run
-     * 2026-10-19_09-42-46) is files it did not list -- neither is a sign the criterion is about something outside.
-     * Only a name written as a file path counts at all: "? needs PROJECT TEST RUN" (run 2026-10-19_12-13-46) asks
-     * for evidence, not a file, and says nothing about what the tree lacks. And a file missing from one of the
-     * tree's own folders is the project's gap -- a class not written yet -- never something outside it: only a
-     * path none of whose folders the tree has (a bare name, or another repository's layout) counts.
-     */
-    static Map<Integer, List<String>> absentNeeds(String raw, int count, Map<String, String> files) {
-        return needs(raw, count, files, false);
-    }
-
-    private static Map<Integer, List<String>> needs(String raw, int count, Map<String, String> files, boolean present) {
-        Map<Integer, List<String>> out = new LinkedHashMap<>();
-        Matcher m = NEEDS_LINE.matcher(raw);
-        while (m.find()) {
-            int k = Integer.parseInt(m.group(1));
-            if (k < 1 || k > count) continue;
-            List<String> paths = new ArrayList<>();
-            for (String part : m.group(2).split(",")) {
-                String path = part.strip().replaceAll("^`|`$", "");
-                if (path.isEmpty()) continue;
-                List<String> byName = sameName(path, files);
-                if (present) {
-                    if (files.containsKey(path)) paths.add(path);
-                    else if (byName.size() == 1) paths.add(byName.get(0));
-                } else if (looksLikeFile(path) && !files.containsKey(path) && byName.isEmpty() && !holdsFiles(path, files)
-                        && !inTreeFolder(path, files)) {
-                    paths.add(path);
-                }
-            }
-            if (!paths.isEmpty()) out.put(k, paths);
-        }
-        return out;
-    }
-
-    /** Whether {@code name} is written as a file path: no spaces, and a file name with an extension. */
-    private static final Pattern FILE_PATH = Pattern.compile("[^\\s]*[^/\\s.][^/\\s]*\\.[A-Za-z0-9]{1,8}");
-
-    static boolean looksLikeFile(String name) {
-        return FILE_PATH.matcher(name).matches();
-    }
-
-    /** Whether some folder {@code path} names on the way to its file is a folder of the tree. */
-    private static boolean inTreeFolder(String path, Map<String, String> files) {
-        String p = path.replace('\\', '/').replaceAll("^\\./", "");
-        for (int i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
-            if (holdsFiles(p.substring(0, i), files)) return true;
-        }
-        return false;
-    }
-
-    /** Whether {@code path} is a folder of the tree: some file of it lies under that path. */
-    private static boolean holdsFiles(String path, Map<String, String> files) {
-        String dir = path.replace('\\', '/').replaceAll("^\\./", "").replaceAll("/+$", "") + "/";
-        if (dir.equals("/")) return true;
-        for (String f : files.keySet()) {
-            String q = f.replace('\\', '/');
-            if (q.startsWith(dir) || q.contains("/" + dir)) return true;
-        }
-        return false;
-    }
-
-    /** The tree's files whose file name is {@code path}'s file name. */
-    private static List<String> sameName(String path, Map<String, String> files) {
-        String p = path.replace('\\', '/');
-        String name = p.substring(p.lastIndexOf('/') + 1);
-        List<String> out = new ArrayList<>();
-        for (String f : files.keySet()) {
-            String q = f.replace('\\', '/');
-            if (q.substring(q.lastIndexOf('/') + 1).equals(name)) out.add(f);
-        }
-        return out;
-    }
-
-    /** One verification call; null on failure or an empty answer. */
-    private String ask(String prompt) {
-        try {
-            List<Message> messages = List.of(new Message("system", SYSTEM_PROMPT), new Message("user", prompt));
-            ResponseEntity<ChatResponse> r;
-            try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("criteria-verification")) {
-                r = llmClient.ask(messages);
-            }
-            String response = r.getBody() != null ? r.getBody().getFirstContent() : null;
-            return response == null || response.isBlank() ? null : response;
-        } catch (Exception e) {
-            log.warn("T6-T: a verification call failed ({}) -- no observation from it", e.getMessage());
-            return null;
-        }
+    private List<Section> wiringFacts(Map<String, String> files) {
+        String facts = wiringFactsAnalyzer == null ? null : wiringFactsAnalyzer.asPromptBlock(files);
+        return facts == null || facts.isBlank() ? List.of() : List.of(new Section("wiring", facts));
     }
 
     /**
@@ -679,9 +305,10 @@ public class CriteriaVerificationService {
         }
     }
 
-    public CompletionVerification verifyCompletion(String rootDescription, List<String> requiredCriteria,
-                                                   Map<String, String> outputFiles) {
-        return verifyCompletion(rootDescription, requiredCriteria, outputFiles, true);
+    /** @param scope the goal that closes on the answer: a judge that has to be asked is asked as an attempt for it */
+    public CompletionVerification verifyCompletion(CapabilityRunner.Scope scope, String rootDescription,
+                                                   List<String> requiredCriteria, Map<String, String> outputFiles) {
+        return verifyCompletion(scope, rootDescription, requiredCriteria, outputFiles, true);
     }
 
     /**
@@ -690,13 +317,13 @@ public class CriteriaVerificationService {
      * criterion unmet on whole and correct evidence, the verdict was cached for that tree, and every later check
      * repeated it without asking. A complete fresh verdict replaces the cached one.
      */
-    public CompletionVerification verifySecondOpinion(String rootDescription, List<String> requiredCriteria,
-                                                      Map<String, String> outputFiles) {
-        return verifyCompletion(rootDescription, requiredCriteria, outputFiles, false);
+    public CompletionVerification verifySecondOpinion(CapabilityRunner.Scope scope, String rootDescription,
+                                                      List<String> requiredCriteria, Map<String, String> outputFiles) {
+        return verifyCompletion(scope, rootDescription, requiredCriteria, outputFiles, false);
     }
 
-    private CompletionVerification verifyCompletion(String rootDescription, List<String> requiredCriteria,
-                                                    Map<String, String> outputFiles, boolean readCache) {
+    private CompletionVerification verifyCompletion(CapabilityRunner.Scope scope, String rootDescription,
+                                                    List<String> requiredCriteria, Map<String, String> outputFiles, boolean readCache) {
         if (requiredCriteria == null || requiredCriteria.isEmpty()
                 || outputFiles == null || outputFiles.isEmpty()) {
             // Nothing to verify — a vacuous all-clear, not an abstain (preserves the
@@ -752,13 +379,9 @@ public class CriteriaVerificationService {
                     requiredCriteria.size());
         } else {
             // T4-BS: give the verifier concrete wiring facts for THIS code state alongside the files.
-            String structuralNotes = wiringFactsAnalyzer != null
-                    ? wiringFactsAnalyzer.asPromptBlock(outputFiles) : null;
-            if (testRun != null) {
-                structuralNotes = structuralNotes == null || structuralNotes.isBlank()
-                        ? testRun : structuralNotes.strip() + "\n\n" + testRun;
-            }
-            Assessment assessment = verifyFeatures(rootDescription, uncached, outputFiles, structuralNotes);
+            List<Section> observations = new ArrayList<>(wiringFacts(outputFiles));
+            if (testRun != null) observations.add(new Section("tests", testRun));
+            Assessment assessment = judge(rootDescription, uncached, outputFiles, observations, scope.cycle(), scope);
             Map<Integer, Boolean> passMap = assessment.passMap();
             evidenceComplete = assessment.evidenceComplete();
             evidenceGaps = assessment.gaps();
@@ -863,7 +486,9 @@ public class CriteriaVerificationService {
      */
     public Map<Integer, Boolean> verifyWithTestRun(String subject, List<String> criteria, Map<String, String> files) {
         if (criteria == null || criteria.isEmpty() || files == null || files.isEmpty()) return Map.of();
-        Assessment a = verifyFeatures(subject, criteria, files, testRunEvidence(files));
+        String testRun = testRunEvidence(files);
+        Assessment a = judge(subject, criteria, files, testRun == null ? List.of() : List.of(new Section("tests", testRun)),
+                "project-input", null);
         return a.evidenceComplete() ? a.passMap() : Map.of();
     }
 
@@ -1034,73 +659,6 @@ public class CriteriaVerificationService {
     /** Resets the per-run call counter (called on system reset). The result cache is graph-backed (T4-BR). */
     public void resetCostMetrics() {
         completionVerificationCalls.set(0);
-    }
-
-    private Evidence buildPrompt(String subjectDescription, List<String> criteria, Map<String, String> output,
-                               String structuralNotes) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("GOAL:\n").append(
-                subjectDescription != null ? subjectDescription : "(none)");
-        sb.append("\n\nREQUIREMENTS:\n");
-        for (int i = 0; i < criteria.size(); i++) {
-            sb.append(i + 1).append(". ").append(criteria.get(i)).append("\n");
-        }
-        if (structuralNotes != null && !structuralNotes.isBlank()) {
-            sb.append("\n").append(structuralNotes.strip()).append("\n");
-        }
-        sb.append("\nCURRENT PROJECT FILES:\n");
-        int omitted = 0;
-        List<String> cropped = new ArrayList<>();
-        List<Map.Entry<String, String>> shown = new ArrayList<>();
-        for (Map.Entry<String, String> e : output.entrySet()) {
-            if (shown.size() >= MAX_FILES) {
-                omitted = output.size() - MAX_FILES;
-                break;
-            }
-            shown.add(Map.entry(e.getKey(), e.getValue() != null ? e.getValue() : ""));
-        }
-        appendFiles(sb, shown, fileBudget(sb.length() + 400), cropped);
-        if (omitted > 0) sb.append("... (").append(omitted).append(" more files omitted)\n");
-        sb.append("""
-
-                For EACH requirement, answer with exactly one line:
-                <requirement number>. ✓ <requirement text>   (when the current files satisfy it)
-                <requirement number>. ✗ <requirement text>   (when they do not)
-                """);
-        return new Evidence(sb.toString(), List.copyOf(cropped), omitted);
-    }
-
-    /**
-     * T2-FI: the prompt, and what it could not fit.
-     *
-     * <p>The gaps travel WITH the prompt because the caller is the only party that can act on them.
-     * Before this the service knew it had cropped a file — it wrote "… (N lines truncated)" into the
-     * text — and told nobody, so a verdict formed on cropped evidence was indistinguishable from one
-     * formed on all of it.
-     */
-    private record Evidence(String prompt, List<String> croppedFiles, int omittedFiles) {
-        boolean complete() {
-            return croppedFiles.isEmpty() && omittedFiles == 0;
-        }
-
-        String describeGaps() {
-            List<String> parts = new ArrayList<>();
-            if (!croppedFiles.isEmpty()) parts.add("cropped " + String.join(", ", croppedFiles));
-            if (omittedFiles > 0) parts.add(omittedFiles + " file(s) omitted entirely");
-            return String.join("; ", parts);
-        }
-    }
-
-    /** Parses {@code <n>. ✓/✗ <text>} lines; indices outside [1, criterionCount] are ignored. */
-    Map<Integer, Boolean> parse(String raw, int criterionCount) {
-        Map<Integer, Boolean> out = new LinkedHashMap<>();
-        Matcher m = ASSESSMENT_LINE.matcher(raw);
-        while (m.find()) {
-            int idx = Integer.parseInt(m.group(1));
-            if (idx < 1 || idx > criterionCount) continue;
-            out.put(idx, "✓".equals(m.group(2)));
-        }
-        return out;
     }
 
     private void recordToGraph(CycleContextData context, String subGoalId,

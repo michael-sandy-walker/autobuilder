@@ -755,7 +755,7 @@ public class CycleCoordinator {
                 context = halt(context, stopPolicy.plannerStallHalt());
             }
         }
-        Optional<StopPolicy.Halt> withdrawn = stopPolicy.verifierWithdrawn(context);
+        Optional<StopPolicy.Halt> withdrawn = stopPolicy.checkWithdrawn(context);
         if (withdrawn.isPresent()) context = halt(context, withdrawn.get());
         Optional<StopPolicy.Halt> unanswerable = stopPolicy.unanswerableAtClosure(context);
         if (unanswerable.isPresent()) context = halt(context, unanswerable.get());

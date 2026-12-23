@@ -100,7 +100,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any()))
                 .thenReturn(Map.of(1, true));
         // T4-BP-3 completion gate corroborates (no unconfirmed criteria).
-        when(criteriaVerificationService.verifyCompletion(any(), any(), any()))
+        when(criteriaVerificationService.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
 
         var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
@@ -180,7 +180,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         leaf.getMetadata().put("criteriaPassStatus", Map.of("1", true));
         installTree(root, leaf);
 
-        when(criteriaVerificationService.verifyCompletion(any(), any(), any()))
+        when(criteriaVerificationService.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
 
         var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());

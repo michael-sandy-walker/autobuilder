@@ -223,7 +223,7 @@ public class GoalProgression {
                     List<String> criteria = GoalTree.acceptanceCriteriaOf(g);
                     Map<String, String> output = requirements.outputNow();
                     if (!criteria.isEmpty() && output != null && !output.isEmpty()) {
-                        var check = criteriaVerificationService.verifyCompletion(g.getDescription(), criteria, output);
+                        var check = criteriaVerificationService.verifyCompletion(closing(g), g.getDescription(), criteria, output);
                         if (check.answered() && check.unconfirmed().isPresent()) {
                             // T6-T: unless the same criteria keep being refused and the project's own tests show the
                             // objective met -- then the item goes, and the root closes with them named open.
@@ -236,7 +236,7 @@ public class GoalProgression {
                             if (!stalled && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
                                     && objectiveMetClosure.refusedOnUnchangedTree(check.unconfirmedCriteria(), treeDigest(output))) {
                                 var second = criteriaVerificationService.verifySecondOpinion(
-                                        g.getDescription(), check.unconfirmedCriteria(), output);
+                                        closing(g), g.getDescription(), check.unconfirmedCriteria(), output);
                                 if (second.answered() && second.unconfirmed().isEmpty() && second.outsideTree().isEmpty()) {
                                     confirmedOnSecondReading = true;
                                     log.warn("T6-T: criteria-gate work item [{}] confirmed on a second reading -- refused"
@@ -1333,6 +1333,12 @@ public class GoalProgression {
         return new MarkCompletedResult.Completed(id);
     }
 
+    /** What a judgement is made for when {@code goal} closes on it: that goal, else the root above it. */
+    private com.walpro.autobuilder.port.CapabilityRunner.Scope closing(GoalView goal) {
+        return new com.walpro.autobuilder.port.CapabilityRunner.Scope("closing " + goal.getId(),
+                java.util.stream.Stream.of(goal.getId(), tree.rootId).filter(java.util.Objects::nonNull).distinct().toList());
+    }
+
     private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
         // T1-HN: an item raised from an observation and declaring no criteria is judged on its objective -- the defect
         // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
@@ -1348,7 +1354,7 @@ public class GoalProgression {
         }
         if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
         return commands.close(goal, resolution, "Confirmed against published inputs", null, (criteria, files) -> {
-            var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
+            var result = criteriaVerificationService.verifySecondOpinion(closing(goal), goal.getDescription(), criteria, files);
             return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
         });
     }

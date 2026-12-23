@@ -8,7 +8,6 @@ import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
@@ -30,10 +29,20 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CriteriaVerificationServiceTest {
 
+    private static final com.walpro.autobuilder.port.CapabilityRunner.Scope SCOPE =
+            new com.walpro.autobuilder.port.CapabilityRunner.Scope("cycle-7", List.of("root"));
+
     @Mock private LLMClient llmClient;
     @Mock private AgentGraphService agentGraphService;
 
-    @InjectMocks private CriteriaVerificationService service;
+    private BuiltInCriteriaJudge judge;
+    private CriteriaVerificationService service;
+
+    @org.junit.jupiter.api.BeforeEach
+    void hostWithTheBuiltInJudge() {
+        judge = new BuiltInCriteriaJudge(llmClient);
+        service = new CriteriaVerificationService(judge, com.walpro.autobuilder.port.CapabilityRunner.unrecorded(), agentGraphService);
+    }
 
     private static CycleContextData ctx(List<String> criteria, Map<String, String> output) {
         return CycleContextData.builder()
@@ -144,7 +153,7 @@ class CriteriaVerificationServiceTest {
                 }
                 """);
 
-        var unconfirmed = service.verifyCompletion(
+        var unconfirmed = service.verifyCompletion(SCOPE, 
                 "checkout endpoint", List.of("checkout returns a computed price"), hollow).unconfirmed();
         assertThat(unconfirmed).isPresent();
 
@@ -164,7 +173,7 @@ class CriteriaVerificationServiceTest {
         stubLlm("1. ✓ checkout returns a computed price");
         when(agentGraphService.findCriterionResults(any(), anyString())).thenReturn(Map.of());
 
-        service.verifyCompletion("checkout endpoint",
+        service.verifyCompletion(SCOPE, "checkout endpoint",
                 List.of("checkout returns a computed price"),
                 Map.of("src/main/java/OrderService.java", "class OrderService {}"));
 
@@ -257,7 +266,7 @@ class CriteriaVerificationServiceTest {
         // T4-BP step 3: a hollow `checkout` returning null does not satisfy its criterion.
         stubLlm("1. ✓ products are listed\n2. ✗ checkout returns an OrderResponse with a PriceBreakdown");
 
-        var unconfirmed = service.verifyCompletion(
+        var unconfirmed = service.verifyCompletion(SCOPE, 
                 "Order checkout API",
                 List.of("products are listed", "checkout returns an OrderResponse with a PriceBreakdown"),
                 Map.of("OrderService.java", "class OrderService { Object checkout(Long id){return null;} }")).unconfirmed();
@@ -277,7 +286,7 @@ class CriteriaVerificationServiceTest {
         String main = ("line\n".repeat(214) + "int line = 1; // the part the old cap cut");
         stubLlm("1. ✓ it counts physical lines");
 
-        service.verifyCompletion("CLI", List.of("it counts physical lines"), Map.of("Main.java", main));
+        service.verifyCompletion(SCOPE, "CLI", List.of("it counts physical lines"), Map.of("Main.java", main));
 
         assertThat(promptSent()).contains("the part the old cap cut").doesNotContain("truncated");
     }
@@ -289,10 +298,10 @@ class CriteriaVerificationServiceTest {
      */
     @Test
     void verifyCompletion_abstains_whenEveryCriterionPassesButTheEvidenceWasCropped() {
-        service.setFileBudgetChars(200);
+        judge.setFileBudgetChars(200);
         stubLlm("1. ✓ it counts physical lines");
 
-        var result = service.verifyCompletion("CLI", List.of("it counts physical lines"),
+        var result = service.verifyCompletion(SCOPE, "CLI", List.of("it counts physical lines"),
                 Map.of("Main.java", "x".repeat(5_000)));
 
         assertThat(result.answered()).isFalse();
@@ -302,10 +311,10 @@ class CriteriaVerificationServiceTest {
 
     @Test
     void verifyCompletion_stillBlocks_whenACriterionFailsOnCroppedEvidence() {
-        service.setFileBudgetChars(200);
+        judge.setFileBudgetChars(200);
         stubLlm("1. ✗ it counts physical lines");
 
-        var result = service.verifyCompletion("CLI", List.of("it counts physical lines"),
+        var result = service.verifyCompletion(SCOPE, "CLI", List.of("it counts physical lines"),
                 Map.of("Main.java", "x".repeat(5_000)));
 
         assertThat(result.answered()).isTrue();
@@ -315,7 +324,7 @@ class CriteriaVerificationServiceTest {
     /** The banking path refuses for the same reason: a cropped pass would outlive its prompt. */
     @Test
     void verifyAndRecord_banksNothing_whenTheEvidenceWasCropped() {
-        service.setFileBudgetChars(200);
+        judge.setFileBudgetChars(200);
         stubLlm("1. ✓ it counts physical lines");
 
         var out = service.verifyAndRecord(
@@ -328,7 +337,7 @@ class CriteriaVerificationServiceTest {
     @Test
     void verifyCompletion_empty_whenAllConfirmed() {
         stubLlm("1. ✓ products are listed");
-        assertThat(service.verifyCompletion("API", List.of("products are listed"),
+        assertThat(service.verifyCompletion(SCOPE, "API", List.of("products are listed"),
                 Map.of("A.java", "code")).unconfirmed()).isEmpty();
     }
 
@@ -341,7 +350,7 @@ class CriteriaVerificationServiceTest {
         when(agentGraphService.findCriterionResults(anyCollection(), anyString()))
                 .thenReturn(Map.of(key, false));
 
-        var unconfirmed = service.verifyCompletion("API", List.of(criterion),
+        var unconfirmed = service.verifyCompletion(SCOPE, "API", List.of(criterion),
                 Map.of("OrderService.java", "class OrderService {}")).unconfirmed();
 
         assertThat(unconfirmed).isPresent();
@@ -355,7 +364,7 @@ class CriteriaVerificationServiceTest {
         // T4-BR: no cached result ⇒ one LLM pass, and the fresh results are persisted to the graph.
         stubLlm("1. ✓ products are listed");
 
-        service.verifyCompletion("API", List.of("products are listed"), Map.of("A.java", "code"));
+        service.verifyCompletion(SCOPE, "API", List.of("products are listed"), Map.of("A.java", "code"));
 
         verify(llmClient, org.mockito.Mockito.times(1)).ask(anyList());
         verify(agentGraphService).recordCompletionResults(any());
@@ -366,8 +375,8 @@ class CriteriaVerificationServiceTest {
     void verifyCompletion_vacuousAllClear_whenNothingToVerify() {
         // Empty criteria or empty output ⇒ nothing to verify: a vacuous all-clear (no LLM call),
         // preserving long-standing closure behaviour for criteria-less roots.
-        assertThat(service.verifyCompletion("API", List.of(), Map.of("A.java", "x")).answered()).isTrue();
-        assertThat(service.verifyCompletion("API", List.of("c"), Map.of()).unconfirmed()).isEmpty();
+        assertThat(service.verifyCompletion(SCOPE, "API", List.of(), Map.of("A.java", "x")).answered()).isTrue();
+        assertThat(service.verifyCompletion(SCOPE, "API", List.of("c"), Map.of()).unconfirmed()).isEmpty();
         verify(llmClient, never()).ask(anyList());
     }
 
@@ -377,7 +386,7 @@ class CriteriaVerificationServiceTest {
         // must defer on — answered=false, never an all-clear.
         when(llmClient.ask(anyList())).thenThrow(new RuntimeException("Read timed out"));
 
-        var verification = service.verifyCompletion("API", List.of("c"), Map.of("A.java", "x"));
+        var verification = service.verifyCompletion(SCOPE, "API", List.of("c"), Map.of("A.java", "x"));
 
         assertThat(verification.answered()).isFalse();
         assertThat(verification.unconfirmed()).isEmpty();
@@ -436,7 +445,7 @@ class CriteriaVerificationServiceTest {
         StringBuilder sb = new StringBuilder();
         List<String> cropped = new java.util.ArrayList<>();
 
-        CriteriaVerificationService.appendFiles(sb, files, 10_000, cropped);
+        BuiltInCriteriaJudge.appendFiles(sb, files, 10_000, cropped);
 
         assertThat(sb.length()).as("headings and notes within the budget").isLessThanOrEqualTo(10_000 + 100);
         assertThat(sb.toString()).contains("further file(s) not shown: no room left in this prompt");
@@ -449,7 +458,7 @@ class CriteriaVerificationServiceTest {
         StringBuilder sb = new StringBuilder();
         List<String> cropped = new java.util.ArrayList<>();
 
-        CriteriaVerificationService.appendFiles(sb, List.of(Map.entry("A.java", "x".repeat(5_000))), 1_000, cropped);
+        BuiltInCriteriaJudge.appendFiles(sb, List.of(Map.entry("A.java", "x".repeat(5_000))), 1_000, cropped);
 
         assertThat(sb.length()).isLessThanOrEqualTo(1_000 + 10);
         assertThat(sb.toString()).contains("characters truncated");

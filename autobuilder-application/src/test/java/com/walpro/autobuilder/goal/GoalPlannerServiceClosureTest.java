@@ -1169,7 +1169,7 @@ public class GoalPlannerServiceClosureTest {
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed in the current code: POST /carts/{id}/checkout returns an OrderResponse with a computed PriceBreakdown",
                         java.util.List.of("POST /carts/{id}/checkout returns an OrderResponse with a computed PriceBreakdown")));
@@ -1198,7 +1198,7 @@ public class GoalPlannerServiceClosureTest {
                         && g.getDescription().contains("not confirmed in the current code"));
 
         // Verification confirming everything → completion proceeds.
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
@@ -1220,7 +1220,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         String outside = "the tally measured by tally_tool.py is 18% (asks for tally_tool.py, which this tree does not have)";
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear(
                         java.util.List.of(outside)));
         service.setCriteriaVerificationService(verifier);
@@ -1269,7 +1269,7 @@ public class GoalPlannerServiceClosureTest {
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
@@ -1292,7 +1292,7 @@ public class GoalPlannerServiceClosureTest {
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<Map<String, String>> shown = org.mockito.ArgumentCaptor.forClass(Map.class);
-        verify(verifier, org.mockito.Mockito.atLeastOnce()).verifyCompletion(any(), any(), shown.capture());
+        verify(verifier, org.mockito.Mockito.atLeastOnce()).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), shown.capture());
         assertThat(shown.getValue()).containsKey("src/main/java/org/warp/Winder.java");
     }
 
@@ -1312,7 +1312,7 @@ public class GoalPlannerServiceClosureTest {
                 new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        lenient().when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        lenient().when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
@@ -1339,7 +1339,7 @@ public class GoalPlannerServiceClosureTest {
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        verify(verifier, never()).verifyCompletion(any(), any(), any());
+        verify(verifier, never()).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1356,7 +1356,7 @@ public class GoalPlannerServiceClosureTest {
                 new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
@@ -1382,7 +1382,7 @@ public class GoalPlannerServiceClosureTest {
 
         org.mockito.ArgumentCaptor<java.util.List<String>> criteriaArg =
                 org.mockito.ArgumentCaptor.forClass(java.util.List.class);
-        verify(verifier).verifyCompletion(any(), criteriaArg.capture(), any());
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), criteriaArg.capture(), any());
         assertThat(criteriaArg.getValue())
                 .containsExactly("POST /books returns HTTP 400 when the isbn is invalid");
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1460,7 +1460,7 @@ public class GoalPlannerServiceClosureTest {
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         // No criteria reached the verifier (empty passing set skips the call) and the root closed.
-        verify(verifier, never()).verifyCompletion(any(), any(), any());
+        verify(verifier, never()).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1541,7 +1541,7 @@ public class GoalPlannerServiceClosureTest {
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
-        when(verifier.verifyCompletion(anyString(), anyList(), anyMap())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed: Nib is one unit wide", java.util.List.of("Nib is one unit wide")));
 
@@ -1585,8 +1585,8 @@ public class GoalPlannerServiceClosureTest {
             PlannerJournals.confirmsOnTheSecondLook(verifier);
             var blocked = com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
                     "1 acceptance criterion(s) not confirmed: Nib is one unit wide", java.util.List.of("Nib is one unit wide"));
-            when(verifier.verifyCompletion(anyString(), anyList(), anyMap())).thenReturn(blocked);
-            when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap())).thenReturn(secondConfirms
+            when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap())).thenReturn(blocked);
+            when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap())).thenReturn(secondConfirms
                     ? com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear()
                     : blocked);
             ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
@@ -1598,14 +1598,14 @@ public class GoalPlannerServiceClosureTest {
 
             Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
             assertThat(service.getGoalById("C").getStatus()).as("first refusal").isEqualTo(GoalStatus.ACTIVE);
-            verify(verifier, never()).verifySecondOpinion(anyString(), anyList(), anyMap());
+            verify(verifier, never()).verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap());
 
             Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
             // T4-MN: a stalled item is not fulfilled -- it stays open, marked, with its stall recorded; a confirming
             // second reading fulfils it, and the journal's close then asks the verifier once more itself.
             assertThat(service.getGoalById("C").getStatus()).as("second refusal, same tree")
                     .isEqualTo(secondConfirms ? GoalStatus.COMPLETED : GoalStatus.ACTIVE);
-            verify(verifier, secondConfirms ? times(2) : times(1)).verifySecondOpinion(anyString(), anyList(), anyMap());
+            verify(verifier, secondConfirms ? times(2) : times(1)).verifySecondOpinion(org.mockito.ArgumentMatchers.any(), anyString(), anyList(), anyMap());
             assertThat(objective.allStalled(java.util.List.of("Nib is one unit wide"))).isEqualTo(!secondConfirms);
             // T4-EC: a let-go stalls ALL the item's criteria -- the reading refused one of two; the root may refuse both
             // (ledger-import-dependency run 2026-10-21_14-42-26: 23 refused by the item's check, 24 by the root's).
@@ -1650,7 +1650,7 @@ public class GoalPlannerServiceClosureTest {
                 "rule: Change only WidgetQuery under src/main/java")));
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
@@ -1673,7 +1673,7 @@ public class GoalPlannerServiceClosureTest {
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<java.util.List<String>> asked = org.mockito.ArgumentCaptor.forClass(java.util.List.class);
-        verify(verifier).verifyCompletion(any(), asked.capture(), any());
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), asked.capture(), any());
         assertThat(asked.getValue()).contains("WidgetQuery answers every route with its widget count")
                 .noneMatch(c -> c.startsWith("Only WidgetQuery"));
     }
@@ -1686,7 +1686,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
         GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);

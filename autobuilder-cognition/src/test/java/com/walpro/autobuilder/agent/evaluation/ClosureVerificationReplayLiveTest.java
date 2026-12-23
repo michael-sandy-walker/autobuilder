@@ -36,6 +36,9 @@ import static org.mockito.Mockito.when;
 @EnabledIfSystemProperty(named = "t6t.replay", matches = ".+")
 class ClosureVerificationReplayLiveTest {
 
+    private static final com.walpro.autobuilder.port.CapabilityRunner.Scope SCOPE =
+            new com.walpro.autobuilder.port.CapabilityRunner.Scope("cycle-7", List.of("root"));
+
     private static final Pattern SCORE = Pattern.compile("SMOKE: (\\d+)/(\\d+)");
 
     @Test
@@ -67,9 +70,11 @@ class ClosureVerificationReplayLiveTest {
             Optional<TestRunReport> report = Files.exists(tree.resolve("TIMEOUT")) ? Optional.empty()
                     : SurefireReports.read(tree.resolve("target/surefire-reports"), 0L, tree);
             when(gate.freshReport()).thenReturn(report);
-            CriteriaVerificationService service = new CriteriaVerificationService(llm, mock(AgentGraphService.class));
+            BuiltInCriteriaJudge judge = new BuiltInCriteriaJudge(llm);
+            CriteriaVerificationService service = new CriteriaVerificationService(judge,
+                    com.walpro.autobuilder.port.CapabilityRunner.unrecorded(), mock(AgentGraphService.class));
             ReflectionTestUtils.setField(service, "testRunGate", gate);
-            service.setPromptTokenBudget(new PromptTokenBudget());
+            judge.setPromptTokenBudget(new PromptTokenBudget());
             List<String> criteria = Files.readAllLines(run.resolve("criteria.txt")).stream().filter(l -> !l.isBlank()).toList();
             // The closure's order: the test gate first -- a suite that hangs or fails is refused before the verifier.
             String decision;
@@ -79,7 +84,7 @@ class ClosureVerificationReplayLiveTest {
             } else if (!report.get().passes()) {
                 decision = "REFUSED (the test gate: " + (report.get().failures() + report.get().errors()) + " failing)";
             } else {
-                v = service.verifyCompletion(Files.readString(run.resolve("goal.txt")).strip(), criteria, files(tree));
+                v = service.verifyCompletion(SCOPE, Files.readString(run.resolve("goal.txt")).strip(), criteria, files(tree));
                 decision = !v.answered() ? "DEFERRED" : v.unconfirmed().isEmpty() ? "COMPLETED" : "BLOCKED";
             }
             if (isFull) {

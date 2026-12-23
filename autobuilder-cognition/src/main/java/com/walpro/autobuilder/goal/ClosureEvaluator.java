@@ -374,7 +374,8 @@ public final class ClosureEvaluator {
         }
         final String observedSuffix = observedValues;
         var verification = unasserted.isEmpty()
-                ? criteria.verifier().verifyCompletion(attempt.specification(), toVerify, output)
+                ? criteria.verifier().verifyCompletion(new CapabilityRunner.Scope(attempt.cycleId(), List.of(attempt.rootId())),
+                        attempt.specification(), toVerify, output)
                 : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
                         unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
                                 + unasserted.values().stream().map(
@@ -648,7 +649,7 @@ public final class ClosureEvaluator {
         }
         java.util.Map<Integer, Boolean> answers = java.util.Map.of();
         try {
-            if (criteria.verifier() != null) answers = criteria.verifier().verifyAndRecord(context, context.currentSubGoalId());
+            if (criteria.verifier() != null) answers = criteria.verifier().verifyForPromotion(context, context.currentSubGoalId());
         } catch (Exception e) {
             log.warn("T4-BP-1: #NoDiff criteria verification failed (no answer — promotion proceeds): {}", e.getMessage());
         }

@@ -906,7 +906,7 @@ class RunCycleTest {
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(criteriaVerificationService.verifyAndRecord(any(), eq("fresh-unmet-sub")))
+        when(criteriaVerificationService.verifyForPromotion(any(), eq("fresh-unmet-sub")))
                 .thenReturn(Map.of(1, true, 2, false));
 
         autobuilderService.tick();
@@ -931,7 +931,7 @@ class RunCycleTest {
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(criteriaVerificationService.verifyAndRecord(any(), eq("fresh-met-sub")))
+        when(criteriaVerificationService.verifyForPromotion(any(), eq("fresh-met-sub")))
                 .thenReturn(Map.of(1, true, 2, true));
 
         autobuilderService.tick();

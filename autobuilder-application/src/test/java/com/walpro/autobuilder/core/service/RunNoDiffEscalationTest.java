@@ -272,7 +272,7 @@ class RunNoDiffEscalationTest {
     private CycleCoordinator abstaining(GoalFixture planner, java.util.Optional<
             com.walpro.autobuilder.structure.AdoptionManifest.Changes> changes) {
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
+        when(verifier.verifyForPromotion(any(), anyString())).thenReturn(Map.of());
         var manifest = mock(com.walpro.autobuilder.structure.AdoptionManifest.class);
         when(manifest.changes()).thenReturn(changes);
         return Run.cycleOf(withPlanner(planner)

@@ -90,7 +90,7 @@ class CompletionEdgeFaultInjectionTest {
         Map<String, String> hollow = OutputFixtureBuilder.builder().files(c.hollow()).asMap();
 
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed in the current code: " + c.criterion(),
                         List.of(c.criterion())));
@@ -119,7 +119,7 @@ class CompletionEdgeFaultInjectionTest {
 
         // Plumbing: the verifier was driven with the staged artifact (not null), via previousOutput.
         ArgumentCaptor<Map<String, String>> outputArg = ArgumentCaptor.forClass(Map.class);
-        verify(verifier).verifyCompletion(eq("root"), any(), outputArg.capture());
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), eq("root"), any(), outputArg.capture());
         assertThat(outputArg.getValue()).isEqualTo(hollow);
     }
 
@@ -139,7 +139,7 @@ class CompletionEdgeFaultInjectionTest {
         Map<String, String> hollow = OutputFixtureBuilder.builder().files(c.hollow()).asMap();
 
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed in the current code: " + c.criterion(),
                         List.of(c.criterion())));
@@ -169,13 +169,13 @@ class CompletionEdgeFaultInjectionTest {
         Map<String, String> real = OutputFixtureBuilder.builder().files(c.real()).asMap();
 
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
 
         GoalFixture service = serviceWith(verifier, real, GoalStatus.SUBSUMED, List.of(c.criterion()));
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
-        verify(verifier).verifyCompletion(eq("root"), any(), eq(real));
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), eq("root"), any(), eq(real));
     }
 }

@@ -121,7 +121,7 @@ class CompletionEdgeExecutionRefutationTest {
                 .isEqualTo(GoalStatus.ACTIVE);
         // Where the probe ran the tool, asking a model to read the source adds nothing and can only
         // disagree with an observation. It is not asked.
-        verify(verifier, never()).verifyCompletion(any(), any(), any());
+        verify(verifier, never()).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
     }
 
     @Test
@@ -157,7 +157,7 @@ class CompletionEdgeExecutionRefutationTest {
         // The common case, and the one that must not change: nothing packageable, nothing
         // exercisable, no verifier wired. Absence of evidence is not a refutation.
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed in the current code: The reader class exists",
                         List.of("The reader class exists")));
@@ -166,7 +166,7 @@ class CompletionEdgeExecutionRefutationTest {
         GoalFixture service = serviceWith(verifier, abstaining);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        verify(verifier).verifyCompletion(any(), any(), any());
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -178,7 +178,7 @@ class CompletionEdgeExecutionRefutationTest {
     @Test
     void withNoBankedCriterionTheSpecificationsOwnObligationsAreStillChecked() throws IOException {
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked(
                         "1 acceptance criterion(s) not confirmed in the current code: count <file>",
                         List.of("count <file> prints the number of data rows")));
@@ -188,7 +188,7 @@ class CompletionEdgeExecutionRefutationTest {
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", null);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        verify(verifier).verifyCompletion(any(), any(), any());
+        verify(verifier).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -200,7 +200,7 @@ class CompletionEdgeExecutionRefutationTest {
     @Test
     void anUnchangedTreeIsNotJudgedTwiceAndAChangeReopensTheQuestion() throws IOException {
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.abstained());
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
@@ -209,12 +209,12 @@ class CompletionEdgeExecutionRefutationTest {
         Progression.of(service).autoCompleteRootIfSatisfied();
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        verify(verifier, org.mockito.Mockito.times(1)).verifyCompletion(any(), any(), any());
+        verify(verifier, org.mockito.Mockito.times(1)).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", List.of("The reader class exists", "It reads"));
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        verify(verifier, org.mockito.Mockito.times(2)).verifyCompletion(any(), any(), any());
+        verify(verifier, org.mockito.Mockito.times(2)).verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any());
     }
 }

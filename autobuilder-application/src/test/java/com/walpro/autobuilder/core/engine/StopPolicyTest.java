@@ -28,8 +28,10 @@ class StopPolicyTest {
     private final StuckLayer stuck = mock(StuckLayer.class);
     private final com.walpro.autobuilder.client.LlmCircuitBreaker breaker = mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class);
     private final com.walpro.autobuilder.build.TreeCompiler compiler = mock(com.walpro.autobuilder.build.TreeCompiler.class);
+    private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteria =
+            mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
     private final StopPolicy policy = new StopPolicy(
-            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck, breaker, compiler);
+            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck, breaker, compiler, criteria);
 
     private static final BuildOutcome BROKEN = new BuildOutcome(BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null);
 
@@ -89,11 +91,13 @@ class StopPolicyTest {
     void aWithdrawnVerifierPausesWithoutGivingTheGoalUp_andOnlyWhileItIsWithdrawn() {
         var context = CycleContextData.builder().cycleName("c").build();
         when(compiler.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
-        assertThat(policy.verifierWithdrawn(context)).contains(new StopPolicy.Halt(StopPolicy.VERIFIER_WITHDRAWN, false, 1));
-        assertThat(policy.verifierWithdrawn(context.withPausedReason("user-pause"))).isEmpty();
+        assertThat(policy.checkWithdrawn(context)).contains(new StopPolicy.Halt(StopPolicy.VERIFIER_WITHDRAWN, false, 1));
+        assertThat(policy.checkWithdrawn(context.withPausedReason("user-pause"))).isEmpty();
 
         when(compiler.withheld()).thenReturn(Optional.empty());
-        assertThat(policy.verifierWithdrawn(context)).isEmpty();
+        assertThat(policy.checkWithdrawn(context)).isEmpty();
+        when(criteria.withheld()).thenReturn(Optional.of("criteria-judgement is SUSPENDED in the project journal"));
+        assertThat(policy.checkWithdrawn(context)).contains(new StopPolicy.Halt(StopPolicy.CRITERIA_JUDGE_WITHDRAWN, false, 1));
     }
 
     @Test

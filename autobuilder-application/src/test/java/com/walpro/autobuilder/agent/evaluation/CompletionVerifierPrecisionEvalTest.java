@@ -37,6 +37,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 @EnabledIfEnvironmentVariable(named = "T5AF_VERIFIER_EVAL", matches = "1")
 class CompletionVerifierPrecisionEvalTest {
 
+    private static final com.walpro.autobuilder.port.CapabilityRunner.Scope SCOPE =
+            new com.walpro.autobuilder.port.CapabilityRunner.Scope("cycle-7", List.of("root"));
+
     @Test
     void scoreCompletionVerifierPrecisionRecallOnLabelledCorpus() {
         List<LabeledCase> cases = HollowVsRealFixtures.all();
@@ -51,7 +54,7 @@ class CompletionVerifierPrecisionEvalTest {
         });
         Score wiring = score("WITH T4-BS WIRING FACTS", cases, (subject, criterion, output) -> {
             // verifyCompletion: blocked ⇒ unconfirmed (✗), all-clear ⇒ confirmed (✓), abstain ⇒ null.
-            var v = realVerifier(true).verifyCompletion(subject, List.of(criterion), output);
+            var v = realVerifier(true).verifyCompletion(SCOPE, subject, List.of(criterion), output);
             return !v.answered() ? null : v.unconfirmed().isEmpty();
         });
 
@@ -119,7 +122,8 @@ class CompletionVerifierPrecisionEvalTest {
         ReflectionTestUtils.invokeMethod(client, "init");
         // findCriterionResults returns null (mock default) ⇒ no cache hit ⇒ every criterion is verified.
         AgentGraphService graph = mock(AgentGraphService.class);
-        CriteriaVerificationService verifier = new CriteriaVerificationService(client, graph);
+        CriteriaVerificationService verifier = new CriteriaVerificationService(
+                new BuiltInCriteriaJudge(client), com.walpro.autobuilder.port.CapabilityRunner.unrecorded(), graph);
         if (withWiring) {
             verifier.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
         }

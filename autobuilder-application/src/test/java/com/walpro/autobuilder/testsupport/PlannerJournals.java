@@ -103,9 +103,9 @@ public final class PlannerJournals {
 
     public static CriteriaVerificationService allClear() {
         var verifier = mock(CriteriaVerificationService.class, withSettings().strictness(Strictness.LENIENT));
-        when(verifier.verifyCompletion(any(), any(), any()))
+        when(verifier.verifyCompletion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
-        when(verifier.verifySecondOpinion(any(), any(), any()))
+        when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
         return verifier;
     }
@@ -115,7 +115,7 @@ public final class PlannerJournals {
      * say otherwise confirms it there.
      */
     public static void confirmsOnTheSecondLook(CriteriaVerificationService verifier) {
-        Mockito.lenient().when(verifier.verifySecondOpinion(any(), any(), any()))
+        Mockito.lenient().when(verifier.verifySecondOpinion(org.mockito.ArgumentMatchers.any(), any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
     }
 

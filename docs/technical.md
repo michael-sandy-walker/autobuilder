@@ -170,7 +170,7 @@ is to run or inspect something has no file to change.
 
 Smaller model roles, each a single question with a structured answer:
 
-- **scope review** (`SubgoalScopeReviewer`, `DefaultSubgoalScopeGuard`) -- whether a produced diff belongs to the
+- **scope review** (`DefaultSubgoalScopeGuard` over `BuiltInScopeReviewer`) -- whether a produced diff belongs to the
   current subgoal; a confident "out of scope" blocks the progress from being applied (the planner, not the guard,
   reconciles);
 - **criteria grounding** (`CriteriaGroundingService`) -- whether each acceptance criterion is one the specification

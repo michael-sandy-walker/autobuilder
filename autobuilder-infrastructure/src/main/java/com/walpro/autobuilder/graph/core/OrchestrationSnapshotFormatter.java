@@ -108,7 +108,6 @@ public final class OrchestrationSnapshotFormatter {
             sb.append("\n--- Last Scope Assessment ---\n");
             sb.append("Fit: ").append(nullSafe(sa.status())).append("\n");
             if (sa.payload() != null) {
-                sb.append("Confidence: ").append(nullSafe(sa.payload().get("confidence"))).append("\n");
                 sb.append("BestMatchSubGoalId: ").append(nullSafe(sa.payload().get("bestMatchingSubGoalId"))).append("\n");
                 Object msg = sa.payload().get("message");
                 if (msg != null) {

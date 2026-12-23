@@ -34,7 +34,6 @@ public class ScopeActionRegistrar {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("fit", assessment.fit().name());
-            payload.put("confidence", assessment.confidence());
             payload.put("message", assessment.message());
             payload.put("bestMatchingSubGoalId", assessment.bestMatchingSubGoalId());
             payload.put("subGoalId", context.currentSubGoalId());
@@ -48,6 +47,6 @@ public class ScopeActionRegistrar {
         }
 
         GraphActions.link(agentGraphService, actionId, "scope_payload",
-                jsonPayload, assessment.confidence());
+                jsonPayload, null);
     }
 }

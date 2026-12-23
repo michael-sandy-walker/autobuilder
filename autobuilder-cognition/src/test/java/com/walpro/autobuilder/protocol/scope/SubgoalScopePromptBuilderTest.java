@@ -1,75 +1,54 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
-import com.walpro.autobuilder.run.analysis.ElementDescriptor;
-import com.walpro.autobuilder.run.analysis.ElementType;
-import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
-import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalEntity;
-
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Change;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Goal;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Outside;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Partly;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Request;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability.Within;
 import org.junit.jupiter.api.Test;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SubgoalScopePromptBuilderTest {
 
-    private static final String FILE_BODY = "package com.example;\npublic class BookController { /* 200 lines */ }";
+    @Test
+    void thePromptNamesTheFilesAndDeclarationsAndTheGoalsWithTheirIds_neverTheFilesContent() {
+        String prompt = SubgoalScopePromptBuilder.buildUserPrompt(request(
+                new Change(Map.of("src/BookController.java", "/* 200 lines */"), List.of("src/Old.java"), "1 file", "+ createBook")));
 
-    private static CycleContextData ctxWithDiff() {
-        StructuralDiffNode fileNode = new StructuralDiffNode(
-                null,
-                new ElementDescriptor("src/main/java/com/example/BookController.java", ElementType.FILE, FILE_BODY, Map.of()),
-                List.of(new StructuralDiffNode(
-                        null,
-                        new ElementDescriptor("com.example.BookController.createBook", ElementType.METHOD, "body", Map.of()),
-                        Collections.emptyList())));
-        ElementDescriptor rootDesc = new ElementDescriptor("root", ElementType.PROJECT, "", Map.of());
-        StructuralDiffNode root = new StructuralDiffNode(rootDesc, rootDesc, List.of(fileNode));
-        return CycleContextData.builder()
-                .currentSubGoalId("goal-1")
-                .currentSubGoalDescription("Implement POST /books")
-                .build()
-                .withProjectDiff(new ProjectDiffResult(root,
-                        Map.of("src/main/java/com/example/BookController.java", FILE_BODY), Set.of()));
+        assertThat(prompt).contains("Id: goal-1\nText: Implement POST /books", "- goal-2: Implement GET /books",
+                "NO_OP: false", "ChangedFiles: src/BookController.java", "DeletedPaths: src/Old.java",
+                "--- STRUCTURAL DIFF (changed declarations) ---\n+ createBook").doesNotContain("200 lines");
+    }
+
+    /** The system prompt's NO_OP rule reads this line. */
+    @Test
+    void aChangeOfNothingSaysSo() {
+        assertThat(SubgoalScopePromptBuilder.buildUserPrompt(request(new Change(Map.of(), List.of(), "", ""))))
+                .contains("NO_OP: true", "ChangedFiles: (none)");
     }
 
     @Test
-    void promptCarriesDeclarationLevelDiff_notRawFileContents() {
-        String prompt = SubgoalScopePromptBuilder.buildUserPrompt(ctxWithDiff(), List.of(), List.of());
-
-        assertThat(prompt).contains("--- STRUCTURAL DIFF (changed declarations) ---");
-        assertThat(prompt).contains("BookController");
-        // declaration identity is present, raw file bodies and record toString syntax are not
-        assertThat(prompt).doesNotContain("/* 200 lines */");
-        assertThat(prompt).doesNotContain("ProjectDiffResult[");
-        assertThat(prompt).doesNotContain("ElementDescriptor[");
+    void theModelsNumberOnlyTellsOutsideFromPartly() {
+        var parser = new SubgoalScopeResponseParser();
+        assertThat(parser.parse(reply("OUT_OF_SCOPE", "0.95", "goal-2"))).isEqualTo(new Outside("why", "goal-2"));
+        assertThat(parser.parse(reply("OUT_OF_SCOPE", "0.95", "(none)"))).isEqualTo(new Outside("why", null));
+        assertThat(parser.parse(reply("OUT_OF_SCOPE", "0.79", "goal-2"))).isEqualTo(new Partly("why"));
+        assertThat(parser.parse(reply("PARTIAL", "0.95", "(none)"))).isEqualTo(new Partly("why"));
+        assertThat(parser.parse(reply("IN_SCOPE", "0.20", "(none)"))).isEqualTo(new Within("why"));
+        assertThat(parser.parse("I would say it fits.")).isNull();
     }
 
-    @Test
-    void promptKeepsNoOpSummaryContract() {
-        CycleContextData ctx = CycleContextData.builder()
-                .currentSubGoalId("goal-1")
-                .currentSubGoalDescription("Implement POST /books")
-                .build();
-
-        String prompt = SubgoalScopePromptBuilder.buildUserPrompt(ctx, List.of(), List.of());
-
-        // the system prompt's NO_OP RULE keys off this summary block — it must survive
-        assertThat(prompt).contains("--- DIFF SUMMARY ---");
-        assertThat(prompt).contains("NO_DIFF_OBJECT: true");
+    private static String reply(String fit, String confidence, String best) {
+        return "Fit: " + fit + "\nConfidence: " + confidence + "\nMessage: why\nBestMatchingSubGoalId: " + best;
     }
 
-    @Test
-    void remainingGoalsRenderedWithIds() {
-        GoalEntity g = new GoalEntity("goal-2", "Implement GET /books", "planner", null, null);
-
-        String prompt = SubgoalScopePromptBuilder.buildUserPrompt(ctxWithDiff(), List.of(g), List.of());
-
-        assertThat(prompt).contains("- goal-2: Implement GET /books");
+    private static Request request(Change change) {
+        return new Request(new Goal("goal-1", "Implement POST /books"), List.of(new Goal("goal-2", "Implement GET /books")),
+                List.of(), change, "cycle-1");
     }
 }

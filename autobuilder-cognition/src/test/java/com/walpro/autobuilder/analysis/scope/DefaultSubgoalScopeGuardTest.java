@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -26,20 +29,33 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.run.analysis.ScopeAssessment;
-import com.walpro.autobuilder.run.analysis.ScopeFit;
 @ExtendWith(MockitoExtension.class)
 class DefaultSubgoalScopeGuardTest {
 
-    @Mock private SubgoalScopeReviewer reviewer;
+    @Mock private ScopeReviewCapability reviewer;
     @Mock private GoalReadings goalPlannerService;
     @Mock private ScopeActionRegistrar scopeActionRegistrar;
 
     private DefaultSubgoalScopeGuard guard;
+    private final List<CapabilityRunner.Scope> attempts = new java.util.ArrayList<>();
+    private final CapabilityRunner runner = new CapabilityRunner() {
+        @Override
+        public <I, O> CapabilityResult<O> run(com.walpro.autobuilder.capability.api.Capability<I, O> capability, I request,
+                                              Scope scope, java.util.function.Predicate<O> usable) {
+            attempts.add(scope);
+            return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
+        }
+    };
+
+    private void answers(ScopeReviewCapability.Answer answer) {
+        when(reviewer.execute(any(), any())).thenReturn(new CapabilityResult.Success<>(answer, List.of(), Map.of()));
+    }
 
     @BeforeEach
     void setUp() {
-        guard = new DefaultSubgoalScopeGuard(reviewer, goalPlannerService, scopeActionRegistrar);
+        when(reviewer.descriptor()).thenReturn(new BuiltInScopeReviewer(null, null).descriptor());
+        guard = new DefaultSubgoalScopeGuard(reviewer, runner, goalPlannerService, scopeActionRegistrar);
+        clearInvocations(reviewer);
     }
 
     private static CycleContextData baseCtx() {
@@ -155,7 +171,7 @@ class DefaultSubgoalScopeGuardTest {
                 .withUnmergedEvolutionWork(true);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(reviewer.assess(any(), any(), any())).thenThrow(new RuntimeException("boom"));
+        when(reviewer.execute(any(), any())).thenThrow(new RuntimeException("boom"));
 
         CycleContextData out = guard.guard(in);
 
@@ -164,7 +180,7 @@ class DefaultSubgoalScopeGuardTest {
         assertThat(out.bestMatchSubGoalId()).isNull();
 
         verify(goalPlannerService).getRemainingGoals();
-        verify(reviewer).assess(any(CycleContextData.class), any(), any());
+        verify(reviewer).execute(any(), any());
     }
 
     @Test
@@ -174,14 +190,12 @@ class DefaultSubgoalScopeGuardTest {
                 .withProjectDiff(diffWithChanges())
                 .withUnmergedEvolutionWork(true);
 
-        List<GoalView> remaining = List.of(org.mockito.Mockito.spy(new GoalEntity()));
-        List<GoalView> completed = List.of(org.mockito.Mockito.spy(new GoalEntity()));
+        List<GoalView> remaining = List.of(new GoalEntity("sub-2", "pour ink", "planner", null, null));
+        List<GoalView> completed = List.of(new GoalEntity("sub-0", "find ink", "planner", null, null));
         when(goalPlannerService.getRemainingGoals()).thenReturn(remaining);
         when(goalPlannerService.getCompletedGoals()).thenReturn(completed);
 
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.OUT_OF_SCOPE, 0.90, "wrong subgoal", "sub-2")
-        );
+        answers(new ScopeReviewCapability.Outside("wrong subgoal", "sub-2"));
 
         CycleContextData out = guard.guard(in);
 
@@ -190,15 +204,17 @@ class DefaultSubgoalScopeGuardTest {
         assertThat(out.peekRequest(BasicSignals.REPLAN_REQUESTED)).isNull();
         assertThat(out.bestMatchSubGoalId()).isEqualTo("sub-2");
 
-        ArgumentCaptor<List> remainingCaptor = ArgumentCaptor.forClass(List.class);
-        ArgumentCaptor<List> completedCaptor = ArgumentCaptor.forClass(List.class);
-        verify(reviewer).assess(any(CycleContextData.class), remainingCaptor.capture(), completedCaptor.capture());
-        assertThat(remainingCaptor.getValue()).isSameAs(remaining);
-        assertThat(completedCaptor.getValue()).isSameAs(completed);
+        ArgumentCaptor<ScopeReviewCapability.Request> asked = ArgumentCaptor.forClass(ScopeReviewCapability.Request.class);
+        verify(reviewer).execute(asked.capture(), any());
+        assertThat(asked.getValue().goal()).isEqualTo(new ScopeReviewCapability.Goal("sub-1", null));
+        assertThat(asked.getValue().open()).containsExactly(new ScopeReviewCapability.Goal("sub-2", "pour ink"));
+        assertThat(asked.getValue().closed()).containsExactly(new ScopeReviewCapability.Goal("sub-0", "find ink"));
+        assertThat(asked.getValue().change().files()).containsOnlyKeys("src/main/java/X.java");
+        assertThat(attempts).singleElement().satisfies(scope -> assertThat(scope.goals()).contains("sub-1"));
 
         verify(goalPlannerService).getRemainingGoals();
         verify(goalPlannerService).isOpenStructuralRepairLeaf("sub-1"); // T2-EM consult
-        verifyNoMoreInteractions(goalPlannerService, reviewer);
+        verifyNoMoreInteractions(goalPlannerService);
     }
 
     @Test
@@ -214,9 +230,7 @@ class DefaultSubgoalScopeGuardTest {
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.isOpenStructuralRepairLeaf("repair-leaf")).thenReturn(true);
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.OUT_OF_SCOPE, 0.95, "looks off-scope", null)
-        );
+        answers(new ScopeReviewCapability.Outside("looks off-scope", null));
 
         CycleContextData out = guard.guard(in);
 
@@ -237,9 +251,7 @@ class DefaultSubgoalScopeGuardTest {
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.isOpenStructuralRepairLeaf("repair-leaf")).thenReturn(false);
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.OUT_OF_SCOPE, 0.95, "wrong subgoal", null)
-        );
+        answers(new ScopeReviewCapability.Outside("wrong subgoal", null));
 
         CycleContextData out = guard.guard(in);
 
@@ -255,9 +267,7 @@ class DefaultSubgoalScopeGuardTest {
                 .withUnmergedEvolutionWork(true);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.OUT_OF_SCOPE, 0.90, "wrong subgoal", null)
-        );
+        answers(new ScopeReviewCapability.Outside("wrong subgoal", null));
 
         CycleContextData out = guard.guard(in);
 
@@ -267,11 +277,11 @@ class DefaultSubgoalScopeGuardTest {
         assertThat(out.bestMatchSubGoalId()).isNull();
 
         verify(goalPlannerService).getRemainingGoals();
-        verify(reviewer).assess(any(CycleContextData.class), any(), any());
+        verify(reviewer).execute(any(), any());
     }
 
     @Test
-    void guard_noops_whenNotOutOfScope_orConfidenceBelowThreshold() {
+    void guard_noops_whenNotOutOfScope_orNoAnswerCouldBeUsed() {
         CycleContextData in = baseCtx()
                 .withCurrentSubGoalId("sub-1")
                 .withProjectDiff(diffWithChanges())
@@ -280,22 +290,18 @@ class DefaultSubgoalScopeGuardTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         // Not out of scope
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.PARTIAL, 0.95, "uncertain", "sub-2")
-        );
+        answers(new ScopeReviewCapability.Partly("uncertain"));
         CycleContextData out1 = guard.guard(in);
         assertThat(DerivedFacts.scopeOutOfScope(out1)).isFalse();
         assertThat(DerivedFacts.subgoalScopeMismatch(out1)).isFalse();
 
-        // Out of scope but below threshold (0.80)
-        when(reviewer.assess(any(), any(), any())).thenReturn(
-                new ScopeAssessment(ScopeFit.OUT_OF_SCOPE, 0.79, "barely", "sub-2")
-        );
+        // No usable answer holds nothing back
+        answers(new ScopeReviewCapability.Unusable("barely", null));
         CycleContextData out2 = guard.guard(in);
         assertThat(DerivedFacts.scopeOutOfScope(out2)).isFalse();
         assertThat(DerivedFacts.subgoalScopeMismatch(out2)).isFalse();
 
         verify(goalPlannerService, times(2)).getRemainingGoals();
-        verify(reviewer, times(2)).assess(any(CycleContextData.class), any(), any());
+        verify(reviewer, times(2)).execute(any(), any());
     }
 }

@@ -1,20 +1,25 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.run.analysis.ScopeAssessment;
-import com.walpro.autobuilder.run.analysis.ScopeFit;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class SubgoalScopeResponseParser implements com.walpro.autobuilder.port.ResponseParser<ScopeAssessment> {
+public class SubgoalScopeResponseParser implements com.walpro.autobuilder.port.ResponseParser<ScopeReviewCapability.Answer> {
+
+    /**
+     * An "out of scope" said with less than this is taken as "partly". The number goes no further: 59 of 62 replies said
+     * 0.95, and asked in finer terms the model still did (2026-12-23).
+     */
+    static final double SURE = 0.80;
 
     private static final Pattern FIT = Pattern.compile("(?im)^\\s*Fit\\s*:\\s*(IN_SCOPE|PARTIAL|OUT_OF_SCOPE)\\s*$");
     private static final Pattern CONF = Pattern.compile("(?im)^\\s*Confidence\\s*:\\s*([0-9]+(?:[\\.,][0-9]+)?)\\s*$");
     private static final Pattern MSG = Pattern.compile("(?im)^\\s*Message\\s*:\\s*(.+)\\s*$");
     private static final Pattern BEST = Pattern.compile("(?im)^\\s*BestMatchingSubGoalId\\s*:\\s*(.+)\\s*$");
 
-    public ScopeAssessment parse(String content) {
+    public ScopeReviewCapability.Answer parse(String content) {
         if (content == null) return null;
 
         String fitToken = matchGroup(FIT, content);
@@ -24,8 +29,6 @@ public class SubgoalScopeResponseParser implements com.walpro.autobuilder.port.R
 
         if (fitToken == null || confToken == null || msg == null || best == null) return null;
 
-        ScopeFit fit = ScopeFit.valueOf(fitToken.trim().toUpperCase(Locale.ROOT));
-
         double conf;
         try {
             conf = Double.parseDouble(confToken.trim().replace(',', '.'));
@@ -33,27 +36,21 @@ public class SubgoalScopeResponseParser implements com.walpro.autobuilder.port.R
             conf = 0.0;
         }
 
+        String message = msg.trim();
         String bestId = best.trim();
         if (bestId.equalsIgnoreCase("(none)") || bestId.isBlank()) {
             bestId = null;
         }
-
-        return new ScopeAssessment(
-                fit,
-                clamp01(conf),
-                msg.trim(),
-                bestId
-        );
+        return switch (fitToken.trim().toUpperCase(Locale.ROOT)) {
+            case "IN_SCOPE" -> new ScopeReviewCapability.Within(message);
+            case "OUT_OF_SCOPE" -> conf >= SURE ? new ScopeReviewCapability.Outside(message, bestId)
+                    : new ScopeReviewCapability.Partly(message);
+            default -> new ScopeReviewCapability.Partly(message);
+        };
     }
 
     private static String matchGroup(Pattern p, String s) {
         Matcher m = p.matcher(s);
         return m.find() ? m.group(1) : null;
-    }
-
-    private static double clamp01(double v) {
-        if (v < 0.0) return 0.0;
-        if (v > 1.0) return 1.0;
-        return v;
     }
 }

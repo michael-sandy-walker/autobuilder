@@ -1,30 +1,24 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
-import com.walpro.autobuilder.run.analysis.DiffSummarizer;
-import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 public final class SubgoalScopePromptBuilder {
 
     private SubgoalScopePromptBuilder() {}
 
-    public static String buildUserPrompt(CycleContextData ctx, List<? extends GoalView> remainingGoals, List<GoalView> completedGoals) {
-        String currentSubGoalId = safe(ctx.currentSubGoalId());
-        String currentSubGoalDesc = safe(ctx.currentSubGoalDescription());
-
-        String remainingBlock = formatGoals(remainingGoals);
-        String completedBlock = formatGoals(completedGoals);
-        String diffSummary = formatDiffSummary(ctx);
-        // Scope classification is a name/path-level decision: the classifier matches changed
-        // declarations against subgoal descriptions. Full file bodies added nothing but volume —
-        // the previous raw ProjectDiffResult toString averaged ~9-10k tokens per call and
-        // overflowed the model context (32k) on large cycles, truncating the prompt.
-        String diffBlock = formatStructuralDiff(ctx);
+    /**
+     * Scope is judged on names and paths: whole files added nothing but volume, about 9,000 tokens a call, and overflowed
+     * the model's window on large changes.
+     */
+    public static String buildUserPrompt(ScopeReviewCapability.Request request) {
+        String currentSubGoalId = safe(request.goal().id());
+        String currentSubGoalDesc = safe(request.goal().text());
+        String remainingBlock = formatGoals(request.open());
+        String completedBlock = formatGoals(request.closed());
+        String diffSummary = formatChange(request.change());
+        String diffBlock = request.change().declarations();
 
         return """
 --- CURRENT SUBGOAL ---
@@ -49,64 +43,24 @@ If OUT_OF_SCOPE and a remaining subgoal matches better, set BestMatchingSubGoalI
 """.formatted(currentSubGoalId, currentSubGoalDesc, remainingBlock, completedBlock, diffSummary, diffBlock);
     }
 
-    private static String formatStructuralDiff(CycleContextData ctx) {
-        if (ctx == null || ctx.projectDiff() == null) return "NO_DIFF_OBJECT: true";
-        try {
-            return DiffSummarizer.summarizeForPrompt(ctx.projectDiff().structuredDiff());
-        } catch (Exception e) {
-            return "STRUCTURAL_DIFF_ERROR: " + e.getClass().getSimpleName();
-        }
-    }
-
-    private static String formatDiffSummary(CycleContextData ctx) {
-        if (ctx == null) return "NO_CONTEXT: true";
-
-        ProjectDiffResult diff = ctx.projectDiff();
-        if (diff == null) return "NO_DIFF_OBJECT: true";
-
-        try {
-            Map<String, String> changedFiles = diff.changedFiles();
-            Set<String> deletedPaths = diff.deletedPaths();
-
-            int changedCount = (changedFiles == null) ? 0 : changedFiles.size();
-            int deletedCount = (deletedPaths == null) ? 0 : deletedPaths.size();
-            boolean noop = (changedCount == 0 && deletedCount == 0);
-
-            String changedKeys = (changedFiles == null || changedFiles.isEmpty())
-                    ? "(none)"
-                    : String.join(", ", changedFiles.keySet());
-
-            String deletedKeys = (deletedPaths == null || deletedPaths.isEmpty())
-                    ? "(none)"
-                    : String.join(", ", deletedPaths);
-
-            String structural = safe(diff.summary());
-
-            return """
+    private static String formatChange(ScopeReviewCapability.Change change) {
+        return """
 NO_OP: %s
 ChangedFilesCount: %d
 DeletedPathsCount: %d
 ChangedFiles: %s
 DeletedPaths: %s
 StructuralSummary: %s
-""".formatted(noop, changedCount, deletedCount, changedKeys, deletedKeys, structural).trim();
-
-        } catch (Exception e) {
-            // Don’t fail prompt building; just provide a safe hint.
-            return "DIFF_SUMMARY_ERROR: " + e.getClass().getSimpleName();
-        }
+""".formatted(change.files().isEmpty() && change.deleted().isEmpty(), change.files().size(), change.deleted().size(),
+                change.files().isEmpty() ? "(none)" : String.join(", ", change.files().keySet()),
+                change.deleted().isEmpty() ? "(none)" : String.join(", ", change.deleted()), safe(change.summary())).trim();
     }
 
-    private static String formatGoals(List<? extends GoalView> goals) {
-        if (goals == null || goals.isEmpty()) return "(none)";
-
+    private static String formatGoals(List<ScopeReviewCapability.Goal> goals) {
         StringBuilder sb = new StringBuilder();
-        for (GoalView g : goals) {
-            if (g == null) continue;
-            String id = safe(g.getId());
-            String desc = safe(g.getDescription());
-            if (id.isBlank() && desc.isBlank()) continue;
-            sb.append("- ").append(id).append(": ").append(desc).append("\n");
+        for (var goal : goals) {
+            if (safe(goal.id()).isBlank() && safe(goal.text()).isBlank()) continue;
+            sb.append("- ").append(safe(goal.id())).append(": ").append(safe(goal.text())).append("\n");
         }
         String s = sb.toString().trim();
         return s.isBlank() ? "(none)" : s;

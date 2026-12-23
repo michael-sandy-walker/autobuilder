@@ -10432,6 +10432,7 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
   - **2026-12-23 (Opus 5.6): step 3, the compile check done (`0dbce9d2`), field-held: run `2026-12-23_12-20-32` GOAL_FULFILLED, 19 cycles, 20 min, 23/23; every merge build is an attempt.** All four checks are on the verification contract. A failed compile answers with the whole tool output (the user, 2026-12-23). `TreeCompiler` asks for the probe and the merge. Next of step 3: the next capability in the inventory's order.
   - **2026-12-23 (Opus 5.6): a withdrawn verifier pauses the run (`1a6ab767`), and the operator can put a withdrawn built-in back.** The criteria judgement contract was drafted for the user's review.
   - **2026-12-23 (Opus 5.6): step 3, criteria judgement done (`b205711d`), field-held: run `2026-12-23_14-32-39` GOAL_FULFILLED, 11 cycles, 23/23.** Decisions C1-C4 accepted by the user. Next: scope review, its contract drafted for review first.
+  - **2026-12-23 (Opus 5.6): proposals go by the id of their subgoal (`2e15e0f5`, the user's design), and step 3, scope review done (`5c9ab1b8`), field-held: run `2026-12-23_17-19-34` GOAL_FULFILLED, 11 cycles, 23/23.** Next: goal equivalence, drafted for the user's review (G1: investigation first).
 
 - [ ] **T4-MF: Extract adaptive selection as the default strategy**
   - **Depends on:** T4-MC, T4-MD and T4-ME.

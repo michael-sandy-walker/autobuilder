@@ -116,7 +116,7 @@ attempt can be recorded there.
 3. A scripted judge in its place in a test: closure, work item and journal closing carried by its verdicts alone.
 4. The suite, and a field run that reaches closure.
 
-## The scope review contract (draft, 2026-12-23, for the user's review; nothing built)
+## The scope review contract (2026-12-23, decided by the user, built)
 
 One question: does this change belong to the goal it was made for? Asked today by `LLMSubgoalScopeReviewer`, once per
 cycle that changed something, after the engine has run and usually after the merge.
@@ -149,22 +149,55 @@ proposal was made.
 
 ### Decisions
 
-- **S1: the current subgoal while a proposal waits for its evaluation.** *Recommended:* it stays; subgoals the planner adds
-  queue behind it. Then evaluation, scope review and journal all speak of the goal the proposal was made for. The other
-  way, carrying that goal beside the current one, needs every reader to pick the right one of two. It is a small fix of its
-  own, made and field-tested before the contract.
-- **S2: the confidence number.** All 114 verdicts acted on said 0.95, so it tells nothing apart. *Recommended:* the contract has
-  none. The built-in keeps its prompt and gives an "outside" below today's limit of 0.80 as "partly", so nothing changes.
-- **S3: an attempt or a look.** *Recommended:* an attempt, because any answer may hold a goal back. About one more per
-  cycle in the journal.
-- **S4: whether the review earns its place.** *Recommended:* not decided here. It moves behind the contract as it is; the 26
-  goals held back though called fulfilled are the cases to read when it is.
+- **S1, decided by the user against the recommendation** (which was: the current subgoal stays while a proposal waits): "The
+  subgoals of the proposal and evaluation should be identified by their subgoal id's (or something like that) instead of
+  having a 'current' subgoal. This would also provide future potential support for multi-environments." Built: a
+  proposal carries the id of the subgoal it was made for (`proposalSubGoalId`), and evaluation, scope review, merge, banked
+  criteria, progress and closing read the cycle about that subgoal (`goal.ProposalGoal`). "Current" is left with choosing
+  what is worked on next. **What several environments would still need:** that choice is one pointer in the goal tree, and
+  the cycle's context holds one proposal.
+- **S2: the confidence number is dropped.** The user: make it finer, else drop it if it is noise. Asked on 30 recorded
+  reviews with the run's model: as today 28 said 0.95; "how many of ten reviewers would agree" 29 said 0.90 or 0.95; "what
+  share of the change supports the choice" 24 said 0.95 or 1.00. No answer came under 0.80, the only place it had an effect,
+  and no verdict changed. The prompt still asks for it (the prompt stays as it was); an "outside" under 0.80 is "partly".
+- **S3: an attempt**, as recommended.
+- **S4: whether the review earns its place: not decided** (the user). The 26 goals held back though called fulfilled are the
+  cases to read when it is.
 
 ### Steps
 
 1. S1, with a test on the recorded shape and a field run.
 2. The contract and the built-in, its prompts compared text for text with today's.
 3. The guard as the host; a scripted reviewer in a test; the suite and a field run.
+
+## The goal equivalence contract (draft, 2026-12-23, for the user's review; nothing built)
+
+One question: which of these work items, if any, is this one? Asked in two places with two prompts: `GoalAdoptionService`
+within a project's plan, and `InputComparison.sameGoal` when another project's goals are brought in.
+
+**How often** (64 archived runs since 2026-12-07): five consolidation passes, two folds, both confirmed with the items
+swapped; no goal whose parent was given up went to a new parent by it. The use at an input is the operator's, not counted here.
+
+**The request:** the work item with its criteria; the others, each with its id, text and criteria; what the project is for,
+where the items come from two projects; and which of two relations is asked for: *the same work* (finishing one makes the
+other redundant) or *belongs to* (the same work or a direct part of it, for a goal whose parent was given up).
+
+**The answer:** the id of the one that matches, or none, with a sentence why; or "unusable" with why, which is read as none.
+Items are named by id in both directions, as proposals now are.
+
+**What stays with the host:** which items are compared at all, the order they are listed in, asking again with the two
+swapped before a fold, remembering a pair refused that way, the calls allowed per pass, and the fold.
+
+### Decisions
+
+- **G1: when.** *Recommended:* after investigation. Investigation is asked in most runs (evolution alone consulted the
+  logs or files 115 times in these 64), equivalence folded two goals. The accepted order has equivalence first.
+- **G2: one contract for both places.** *Recommended:* yes, each keeping its own wording at first. One wording for both
+  changes what is asked, and there are too few recorded cases to show that the answers stay the same.
+- **G3: the confidence number.** Dropped as in scope review: the four recorded matches said 0.95 or 1.0. The built-in
+  still reads it and gives no match under today's limit of 0.7.
+- **G4: an attempt or a look.** *Recommended:* an attempt inside a run, because a fold retires a goal; a look at an input,
+  which has its own record and the operator's review.
 
 ## Dependencies
 
@@ -248,3 +281,10 @@ proposal was made.
   `2026-12-23_14-32-39`: GOAL_FULFILLED, 23/23, 11 cycles; 8 judgements a goal could close on, all attempts, no criterion
   left out of a reply.
 - 2026-12-23: the refused proposals (`CANDIDATE_UNMATCHED`) explained; the scope review contract drafted for review.
+- 2026-12-23: S1 built (`2e15e0f5`, suite 5,175). Field run `2026-12-23_17-04-41`: GOAL_FULFILLED, 23/23, 6 cycles; the planner
+  did not move on while a proposal waited, so the case itself is shown by tests only.
+- 2026-12-23: step 3, scope review, on its contract (`5c9ab1b8`): `BuiltInScopeReviewer`, the guard as the host. The 68 distinct
+  prompts recorded today come out word for word the same. Suite 5,175, one failure (a document named the replaced class),
+  corrected and that check rerun. Field run `2026-12-23_17-19-34`: GOAL_FULFILLED, 23/23, 11 cycles; 9 reviews, all attempts,
+  all "within"; again the planner did not move on while a proposal waited.
+- 2026-12-23: the goal equivalence contract drafted for review.

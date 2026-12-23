@@ -13,7 +13,7 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `b205711d`. Suite 5,173 (32 skipped). No run live.
+- **Branch `kernel-model`.** Code head `5c9ab1b8`. Suite 5,175 (32 skipped). No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
@@ -22,8 +22,10 @@ metadata:
 - **Compile check done** (`0dbce9d2`): all four checks are on the verification contract (version 4); a failed compile gives the tool's whole output (the user's choice). Suite: 5,164 run, one test expectation failed, corrected, its class rerun green, the whole suite not repeated. Field `2026-12-23_12-20-32` GOAL_FULFILLED 23/23, 19 cycles, 20 min.
 - **Withdrawn verifier** (`1a6ab767`, suite 5,167): pauses the run (`verifier-withdrawn`), and a withdrawn built-in can be put back; tried on a scratch project.
 - **Criteria judgement done** (`b205711d`): on its contract, C1-C4 accepted by the user. Suite 5,173, two stubs corrected after it and their classes rerun, the whole suite not repeated. Field `2026-12-23_14-32-39` GOAL_FULFILLED 23/23, 11 cycles, 11 min.
-- **Refused proposals explained** (`CANDIDATE_UNMATCHED`, 7 in 5 of 62 runs): the planner, run between a proposal and its evaluation, makes its first added subgoal current although T1-DC keeps the old one open; the proposal is then judged against the wrong subgoal and not recognised by the journal. Not T2-FY. The fix is decision S1 below, not built, no ticket.
-- **Next, waiting for the user:** the scope review contract, drafted in [T4-ME.md](../docs/architecture/T4-ME.md) with decisions S1-S4; S1 first, as a fix of its own. T2-FY is filed, not to be fixed immediately; T1-IF stays open.
+- **Refused proposals explained** (`CANDIDATE_UNMATCHED`, 7 in 5 of 62 runs): the planner, run between a proposal and its evaluation, makes its first added subgoal current although T1-DC keeps the old one open; the proposal is then judged against the wrong subgoal and not recognised by the journal. Not T2-FY. Fixed with S1 below.
+- **The user on S1:** proposal and evaluation go by subgoal id, not by a "current" subgoal, also with several environments in mind. Built (`2e15e0f5`, `goal.ProposalGoal`): "current" only chooses what is worked on next. The case (planner moves on while a proposal waits) has not come up in the two field runs since; tests only.
+- **Scope review done** (`5c9ab1b8`), S2 measured and the confidence number dropped, S4 (is the review worth keeping) not decided on the user's word. Suite 5,175. Fields `2026-12-23_17-04-41` (6 cycles) and `2026-12-23_17-19-34` (11 cycles), both GOAL_FULFILLED 23/23.
+- **Next, waiting for the user:** the goal equivalence contract, drafted in [T4-ME.md](../docs/architecture/T4-ME.md), decisions G1-G4; G1 recommends doing investigation first. T2-FY is filed, not to be fixed immediately; T1-IF stays open.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

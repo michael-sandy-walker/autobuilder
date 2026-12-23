@@ -353,3 +353,5 @@ whole, 1 to 10 seconds instead of 7 to 36.
 - 2026-12-23: step 3, investigation, on its contract (`cbf676cc`, suite 5,176): `BuiltInInvestigator`, `LogInvestigator` as the
   host, `FileSearch` apart from both. 1,035 replayed conversations, 620 with an objection, are message for message the same.
   Then I3 (`452d9fc3`, suite 5,177): the files a question names are given as they are.
+  Field run `2026-12-23_19-28-08`: two file questions, one probe and about 2 seconds each; halted at 11/23 on T1-IF, which is not
+  from this step. A fulfilled run on this build is owed.

@@ -91,10 +91,8 @@ public final class AttemptRunner implements CapabilityRunner {
             if (registered == null || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) {
                 return unrecorded(capability, request, scope, usable, "not installed in the journal");
             }
-            if (!registered.eligibleAt(Instant.now())) {
-                return new CapabilityResult.Failure<>("NOT_SELECTABLE", JournalCandidateCapabilities.key(descriptor.reference())
-                        + " is " + registered.status() + " in the project journal", false);
-            }
+            var withheld = withheld(registered);
+            if (withheld.isPresent()) return new CapabilityResult.Failure<>("NOT_SELECTABLE", withheld.get(), false);
             var goal = activeGoal(state, scope);
             if (goal.isEmpty()) return unrecorded(capability, request, scope, usable, "no active goal");
             Optional<CapabilityResult<O>> answered = attempt(goal.get(), registered, new WriteScope.Nothing(),
@@ -104,6 +102,23 @@ public final class AttemptRunner implements CapabilityRunner {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot record the capability call", e);
         }
+    }
+
+    @Override
+    public Optional<String> withheld(Capability<?, ?> capability) {
+        try {
+            if (project.journal().readAfter(0, 1).isEmpty()) return Optional.empty();
+            return Optional.ofNullable(project.view().state().capabilities().get(capability.descriptor().reference()))
+                    .flatMap(AttemptRunner::withheld);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read whether the capability may be asked", e);
+        }
+    }
+
+    private static Optional<String> withheld(RegisteredCapability registered) {
+        return registered.eligibleAt(Instant.now()) ? Optional.empty()
+                : Optional.of(JournalCandidateCapabilities.key(registered.descriptor().reference())
+                        + " is " + registered.status() + " in the project journal");
     }
 
     private static <O> Ended<CapabilityResult<O>> ended(CapabilityResult<O> result, Predicate<O> usable) {

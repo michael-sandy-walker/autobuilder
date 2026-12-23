@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.build;
 
+import java.nio.file.Path;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.VerificationCapability;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
@@ -26,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Autobuilder's own verifier: the project's build tool run on the tree, and its artifact read. It asks no model.
+ * Autobuilder's own verifier: the project's build tool run on the tree, its artifact read and started.
  */
 @Slf4j
 @Component
@@ -41,6 +43,7 @@ public class BuiltInVerifier implements VerificationCapability {
      */
     private final String applicationPackagingMarkers;
     private final BuildExecutor buildExecutor;
+    private final ArtifactLauncher launcher;
 
     /** T5-N: optional behaviour trace — emits {@code build_fix_attempt} with source {@code package-gate}. */
     @Setter
@@ -53,7 +56,8 @@ public class BuiltInVerifier implements VerificationCapability {
             // Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact.
             @Value("${autobuilder.build.package-gate.application-packaging-markers:spring-boot-maven-plugin}")
             String applicationPackagingMarkers,
-            BuildExecutor buildExecutor) {
+            BuildExecutor buildExecutor, ArtifactLauncher launcher) {
+        this.launcher = launcher;
         this.packageCommand = packageCommand;
         this.applicationPackagingMarkers = applicationPackagingMarkers;
         this.buildExecutor = buildExecutor;
@@ -69,13 +73,14 @@ public class BuiltInVerifier implements VerificationCapability {
 
     @Override
     public Duration longestInvocation() {
-        return buildExecutor.longestBuild();
+        return buildExecutor.longestBuild().plus(launcher.longestLook());
     }
 
     @Override
     public CapabilityResult<Answer> execute(Request request, ExecutionContext context) {
         var answer = switch (request.check()) {
             case PACKAGE -> packages(request.tree(), request.cycle());
+            case START -> starts(request);
         };
         return new CapabilityResult.Success<>(answer, List.of(), Map.of());
     }
@@ -97,6 +102,21 @@ public class BuiltInVerifier implements VerificationCapability {
         // the build output before accepting the packaging as proof of a runnable artifact.
         return verifyDeclaredEntryPointExists(tree).or(() -> verifyArchiveLaunchable(tree))
                 .<Answer>map(reason -> new Failed(reason, List.of(), true)).orElseGet(Passed::new);
+    }
+
+    /** T4-BV: the packaged artifact starts, completes as the specification asks, and holds to the criteria. */
+    private Answer starts(Request request) {
+        var seen = launcher.observe(Path.of(request.tree()), request.cycle(), request.specification(), request.criteria(),
+                request.thorough());
+        var refuted = seen.refutation();
+        var observed = new Observed(seen.launchedAndServed(), seen.criteriaObservedPassing(), seen.claimsObservedPassing(),
+                refuted.map(ClaimRefutation::refutedCriteria).orElse(List.of()), seen.criterionProbeMs());
+        if (refuted.isPresent()) {
+            return new Failed(refuted.get().description(), List.of(), true, refuted.get().claim(), observed);
+        }
+        // A program that ran to its end serves nothing; that it was started is among what was seen to hold.
+        return seen.launchedAndServed() || !seen.claimsObservedPassing().isEmpty() ? new Passed(observed)
+                : new NotMeasured("the packaged artifact gave no occasion to judge it");
     }
 
     private void trace(String cycle, BuildOutcome outcome) {

@@ -1020,7 +1020,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     var packaging = packageGate.observePackageableIn(workspace.directory(), CapabilityRunner.Scope.of(context));
                     if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
                     var criteria = requirementsView.specBoundBehaviouralCriteria();
-                    var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
+                    var launch = bootGate.observeCandidate(workspace.directory(), CapabilityRunner.Scope.of(context),
                             root != null ? purposeService.specification() : "", criteria);
                     var failure = launch.refutation().map(refutation -> refutation.description());
                     if (failure.isEmpty() && !launch.launchedAndServed()) return null;

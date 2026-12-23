@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.testsupport.BootLooks;
 import com.walpro.autobuilder.structure.CommandSurfaceQuery;
 import com.walpro.autobuilder.build.BehaviouralClosureVerifier;
 import com.walpro.autobuilder.build.BootGate;
@@ -106,16 +107,16 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         assertThat(verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, "")).isEmpty();
 
         verify(packageGate, never()).observePackageable(org.mockito.ArgumentMatchers.any());
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean());
     }
 
     @Test
     void withItsOwnSpecificationTheCheckNowReachesTheArtifact() {
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean())).thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean())).thenReturn(BootLooks.saw(Optional.empty()));
 
         verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, SPEC);
 
-        verify(bootGate).verifyBootsAndServesWithAttribution(anyString(), anyString(),
+        verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(),
                 org.mockito.ArgumentMatchers.eq(SURFACE_CRITERIA), anyBoolean());
     }
 
@@ -123,10 +124,10 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
     void aRefutationFromTheProbeBlocksTheClosureItWouldHaveWaivedThrough() {
         // The point of reaching the artifact. Where the run had only a model's reading of source,
         // an execution result now outranks it — the check refutes and the claim does not stand.
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean()))
-                .thenReturn(Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                         "\"Running a known command with the wrong number of arguments "
-                        + "exits 5\" — but running it exited 0", SURFACE_CRITERIA)));
+                        + "exits 5\" — but running it exited 0", SURFACE_CRITERIA))));
 
         assertThat(verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, SPEC))
                 .isPresent()
@@ -145,7 +146,7 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         // would catch it.
         assertThat(verifier.refute("goal-ba65c7b0", CONTENT_CRITERIA, SPEC)).isEmpty();
 
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean());
     }
 
     /** T1-IE: the closure check reads the gate's observation; a blocker is a failed packaging. */

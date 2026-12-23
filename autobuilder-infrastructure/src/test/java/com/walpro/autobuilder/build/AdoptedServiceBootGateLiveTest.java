@@ -40,7 +40,7 @@ class AdoptedServiceBootGateLiveTest {
         assertThat(query.declaredInSpec(spec)).isNotEmpty();
 
         BuildExecutor maven = new BuildExecutor(true, "mvn -q -o package", 600_000L, base.resolve("output").toString());
-        BootGate gate = new BootGate(true, "java -jar {artifact}", "", 60_000L, 5_000L, maven, query);
+        LaunchingBootGate gate = new LaunchingBootGate(true, "java -jar {artifact}", "", 60_000L, 5_000L, maven, query);
         ReflectionTestUtils.setField(gate, "fileBasePath", base.toString());
 
         Optional<String> refused = gate.verifyBootsAndServes("cycle-replay", spec, List.of());

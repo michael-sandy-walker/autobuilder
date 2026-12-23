@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 
+import com.walpro.autobuilder.testsupport.BootLooks;
 import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.build.BrokenTestQuarantine;
 import com.walpro.autobuilder.build.PackageGate;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -134,8 +136,8 @@ class ClosureEvaluatorTest {
 
     @Test
     void anArtifactThatDoesNotServeIsRefusedWithAClaimOnlyACleanLaunchRetires() {
-        when(bootGate.verifyBootsAndServes("cycle-7", NO_TESTS_ASKED, List.of("GET /entries returns 200"), true))
-                .thenReturn(Optional.of("GET /entries answered 500"));
+        when(bootGate.observeForClosure(any(), eq(NO_TESTS_ASKED), eq(List.of("GET /entries returns 200")), eq(true)))
+                .thenReturn(BootLooks.refuted("GET /entries answered 500"));
 
         var refusal = evaluator.boot(on(NO_TESTS_ASKED)).orElseThrow();
 
@@ -146,10 +148,23 @@ class ClosureEvaluatorTest {
         assertThat(refusal.repair().claim()).isEqualTo(BlockerTypes.CLAIM_SERVES);
     }
 
+    /** T4-ME step 3 (the user, 2026-12-23): a check someone took away is not one that could not be made. */
+    @Test
+    void aVerifierWithdrawnInTheJournalHoldsTheRootOpen_andTellsTheRunNothingInItHelps() {
+        when(packageGate.withheld()).thenReturn(Optional.of("verification is REVOKED in the project journal"));
+
+        var refusal = evaluator.packaging(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.failure()).contains("REVOKED");
+        assertThat(refusal.repair()).as("no work in the run brings the check back").isNull();
+        assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
+        verify(packageGate, never()).observePackageable(any());
+    }
+
     @Test
     void anArtifactWithoutAnEntryPointIsRepairedAndRefusedWithoutAWorkItem() {
-        when(bootGate.verifyBootsAndServes(anyString(), anyString(), org.mockito.ArgumentMatchers.anyList(),
-                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(Optional.of("no main manifest attribute"));
+        when(bootGate.observeForClosure(any(), anyString(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(BootLooks.refuted("no main manifest attribute"));
         when(packageGate.declareEntryPointIfArchiveCannotRun("cycle-7")).thenReturn(true);
 
         var refusal = evaluator.boot(on(NO_TESTS_ASKED)).orElseThrow();

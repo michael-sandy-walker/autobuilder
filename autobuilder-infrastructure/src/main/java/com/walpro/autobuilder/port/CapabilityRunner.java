@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -45,6 +46,11 @@ public interface CapabilityRunner {
      * @param usable whether an answer can be used; one that cannot is recorded as a failed attempt and still returned
      */
     <I, O> CapabilityResult<O> run(Capability<I, O> capability, I request, Scope scope, Predicate<O> usable);
+
+    /** Why the project journal does not let {@code capability} be asked, as after a revocation; empty when it does. */
+    default Optional<String> withheld(Capability<?, ?> capability) {
+        return Optional.empty();
+    }
 
     /** Asks the capability and records nothing: where there is no project journal. */
     static CapabilityRunner unrecorded() {

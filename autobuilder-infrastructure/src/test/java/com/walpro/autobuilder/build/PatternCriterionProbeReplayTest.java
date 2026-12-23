@@ -100,7 +100,7 @@ class PatternCriterionProbeReplayTest {
         List<String> bodies = new ArrayList<>();
         int status = -1;
         for (int i = 0; i < sequence.size(); i++) {
-            var resolved = BootGate.resolveReferences(sequence.get(i), bodies);
+            var resolved = ArtifactLauncher.resolveReferences(sequence.get(i), bodies);
             if (resolved.isEmpty()) {
                 trace.add(sequence.get(i) + " unresolved");
                 return null;

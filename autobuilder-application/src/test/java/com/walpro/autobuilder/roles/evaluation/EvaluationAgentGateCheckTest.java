@@ -224,7 +224,7 @@ class EvaluationAgentGateCheckTest {
         when(goalPlannerService.specBoundBehaviouralCriteria()).thenReturn(requirements);
         when(packageGate.isLive()).thenReturn(true);
         when(packageGate.observePackageableIn(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())))).thenReturn(packaged(Optional.empty()));
-        when(bootGate.observeBootsAndServesIn(any(), eq("cycle-t4cc"), any(), any())).thenReturn(
+        when(bootGate.observeCandidate(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())), any(), any())).thenReturn(
                 new BootGate.BootObservation(true, List.of(), List.of(), 0L, Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-boot", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
@@ -232,8 +232,8 @@ class EvaluationAgentGateCheckTest {
         EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-        verify(bootGate).observeBootsAndServesIn(
-                any(), eq("cycle-t4cc"), eq("Evolve the app; expose GET /books"), eq(requirements));
+        verify(bootGate).observeCandidate(
+                any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())), eq("Evolve the app; expose GET /books"), eq(requirements));
     }
 
     @Test

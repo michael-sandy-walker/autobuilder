@@ -2,7 +2,6 @@ package com.walpro.autobuilder.build;
 
 import com.walpro.autobuilder.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.capability.api.VerificationCapability;
-import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -68,8 +67,7 @@ public class PackageGate {
     private final boolean enabled;
     private final String packageCommand;
     private final BuildExecutor buildExecutor;
-    private final VerificationCapability verifier;
-    private final CapabilityRunner runner;
+    private final TreeVerification verification;
 
     @Value("${file.base-path}")
     @Setter
@@ -81,16 +79,16 @@ public class PackageGate {
             @Value("${autobuilder.build.package-gate.enabled:true}") boolean enabled,
             // The command that packages the target project; named in the record of a repair it proved.
             @Value("${autobuilder.build.package-gate.command:mvn package -DskipTests}") String packageCommand,
-            BuildExecutor buildExecutor, VerificationCapability verifier, CapabilityRunner runner) {
-        if (!verifier.descriptor().contracts().contains(VerificationCapability.CONTRACT)) {
-            throw new IllegalArgumentException("Verifier " + verifier.descriptor().reference()
-                    + " does not answer the verification contract " + VerificationCapability.CONTRACT);
-        }
+            BuildExecutor buildExecutor, TreeVerification verification) {
         this.enabled = enabled;
         this.packageCommand = packageCommand;
         this.buildExecutor = buildExecutor;
-        this.verifier = verifier;
-        this.runner = runner;
+        this.verification = verification;
+    }
+
+    /** Why the packaging check may not be asked although it is switched on; empty when it may. */
+    public Optional<String> withheld() {
+        return isLive() ? verification.withheld() : Optional.empty();
     }
 
     /** T1-GH: whether the completion edge packages the project at all -- read by the capability manifest. */
@@ -100,8 +98,8 @@ public class PackageGate {
 
     /** With the built-in verifier and nothing recorded, for tests; no markers: the launchable-archive check is off. */
     public PackageGate(boolean enabled, String packageCommand, String applicationPackagingMarkers, BuildExecutor buildExecutor) {
-        this(enabled, packageCommand, buildExecutor,
-                new BuiltInVerifier(packageCommand, applicationPackagingMarkers, buildExecutor), CapabilityRunner.unrecorded());
+        this(enabled, packageCommand, buildExecutor, new TreeVerification(
+                new BuiltInVerifier(packageCommand, applicationPackagingMarkers, buildExecutor, null), CapabilityRunner.unrecorded()));
     }
 
     public PackageGate(boolean enabled, String packageCommand, BuildExecutor buildExecutor) {
@@ -320,15 +318,8 @@ public class PackageGate {
     }
 
     private VerificationCapability.Answer measure(Path tree, String cycleId, CapabilityRunner.Scope scope) {
-        var request = new VerificationCapability.Request(VerificationCapability.Check.PACKAGE, tree.toString(), cycleId);
-        var asked = scope == null ? CapabilityRunner.unrecorded() : runner;
-        var result = asked.run(verifier, request, scope == null ? new CapabilityRunner.Scope(cycleId, List.of()) : scope,
-                answer -> !(answer instanceof VerificationCapability.NotMeasured));
-        return switch (result) {
-            case CapabilityResult.Success<VerificationCapability.Answer> success -> success.output();
-            case CapabilityResult.Failure<VerificationCapability.Answer> failure ->
-                    new VerificationCapability.NotMeasured(failure.explanation());
-        };
+        var request = VerificationCapability.Request.packaging(tree.toString(), cycleId);
+        return scope == null ? verification.look(request) : verification.decide(request, scope);
     }
 
     /**

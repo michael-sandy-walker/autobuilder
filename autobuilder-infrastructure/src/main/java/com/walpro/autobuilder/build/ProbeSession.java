@@ -68,7 +68,7 @@ public final class ProbeSession {
      */
     Optional<String> pageToFetchFirst(String prefix, CriterionProbeSynthesizer.ProbeRequest r) {
         if (formPages == null || r.body() == null || r.body().isBlank() || !isForm(r.body())) return Optional.empty();
-        String target = withoutQuery(BootGate.served(r.path(), prefix));
+        String target = withoutQuery(ArtifactLauncher.served(r.path(), prefix));
         if (lastForms.stream().anyMatch(f -> f.target().equals(target))) return Optional.empty();
         return Optional.ofNullable(formPages.get(target));
     }
@@ -77,7 +77,7 @@ public final class ProbeSession {
 
     /** The request as this client sends it now: its cookies, and a form body with its page's hidden fields. */
     HttpRequest request(int port, String prefix, long requestTimeoutMs, CriterionProbeSynthesizer.ProbeRequest r) {
-        String path = BootGate.served(r.path(), prefix);
+        String path = ArtifactLauncher.served(r.path(), prefix);
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofMillis(requestTimeoutMs));
         if (!cookies.isEmpty()) {

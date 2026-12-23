@@ -22,7 +22,7 @@ class ProbeReferenceResolutionTest {
 
     @Test
     void resolvesAnIdFromAnEarlierResponseIntoThePath() {
-        var resolved = BootGate.resolveReferences(
+        var resolved = ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$1.id", null),
                 List.of("{\"id\":42,\"title\":\"Dune\"}"));
 
@@ -32,7 +32,7 @@ class ProbeReferenceResolutionTest {
 
     @Test
     void resolvesReferencesInsideABody() {
-        var resolved = BootGate.resolveReferences(
+        var resolved = ArtifactLauncher.resolveReferences(
                 req("POST", "/loans", "{\"bookId\":$1.id,\"memberId\":$2.id}"),
                 List.of("{\"id\":7}", "{\"id\":9}"));
 
@@ -42,7 +42,7 @@ class ProbeReferenceResolutionTest {
 
     @Test
     void aRequestWithoutReferencesPassesThroughUnchanged() {
-        var resolved = BootGate.resolveReferences(req("POST", "/books", "{\"title\":\"x\"}"), List.of());
+        var resolved = ArtifactLauncher.resolveReferences(req("POST", "/books", "{\"title\":\"x\"}"), List.of());
         assertThat(resolved).isPresent();
         assertThat(resolved.get().path()).isEqualTo("/books");
         assertThat(resolved.get().body()).isEqualTo("{\"title\":\"x\"}");
@@ -51,34 +51,34 @@ class ProbeReferenceResolutionTest {
     @Test
     void anUnresolvableReferenceAbstains_ratherThanGuessing() {
         // Field absent from the response: the setup did not produce what the probe expected.
-        assertThat(BootGate.resolveReferences(
+        assertThat(ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$1.id", null), List.of("{\"title\":\"no id here\"}"))).isEmpty();
 
         // Response index out of range: the setup request never ran.
-        assertThat(BootGate.resolveReferences(
+        assertThat(ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$2.id", null), List.of("{\"id\":1}"))).isEmpty();
 
         // The setup response was not JSON at all (an error page, say).
-        assertThat(BootGate.resolveReferences(
+        assertThat(ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$1.id", null), List.of("<html>500</html>"))).isEmpty();
 
         // Nothing recorded yet.
-        assertThat(BootGate.resolveReferences(
+        assertThat(ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$1.id", null), List.of())).isEmpty();
     }
 
     @Test
     void aNullFieldIsNotAUsableId() {
-        assertThat(BootGate.resolveReferences(
+        assertThat(ArtifactLauncher.resolveReferences(
                 req("GET", "/books/$1.id", null), List.of("{\"id\":null}"))).isEmpty();
     }
 
     @Test
     void readsTopLevelFieldsOfSeveralTypes() {
-        assertThat(BootGate.jsonField("{\"id\":42}", "id")).contains("42");
-        assertThat(BootGate.jsonField("{\"id\":\"abc\"}", "id")).contains("abc");
-        assertThat(BootGate.jsonField("{\"nested\":{\"id\":1}}", "id")).isEmpty();
-        assertThat(BootGate.jsonField("", "id")).isEmpty();
-        assertThat(BootGate.jsonField(null, "id")).isEmpty();
+        assertThat(ArtifactLauncher.jsonField("{\"id\":42}", "id")).contains("42");
+        assertThat(ArtifactLauncher.jsonField("{\"id\":\"abc\"}", "id")).contains("abc");
+        assertThat(ArtifactLauncher.jsonField("{\"nested\":{\"id\":1}}", "id")).isEmpty();
+        assertThat(ArtifactLauncher.jsonField("", "id")).isEmpty();
+        assertThat(ArtifactLauncher.jsonField(null, "id")).isEmpty();
     }
 }

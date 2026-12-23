@@ -122,6 +122,8 @@ public final class ClosureEvaluator {
      */
     Optional<ClosureVerdict.Refusal> packaging(Attempt attempt) {
         if (packageGate == null) return Optional.empty();
+        var withheld = packageGate.withheld();
+        if (withheld.isPresent()) return uncheckable(withheld.get());
         String cycleId = attempt.cycleId();
         var scope = new CapabilityRunner.Scope(cycleId, List.of(attempt.rootId()));
         var observed = packageGate.observePackageable(scope);
@@ -165,6 +167,15 @@ public final class ClosureEvaluator {
     }
 
     /**
+     * The project may not be checked: someone withdrew the verifier in the project journal. That is no "could not be
+     * measured", which refuses nothing -- the check was taken away, and only its return lets the root close.
+     */
+    private static Optional<ClosureVerdict.Refusal> uncheckable(String withheld) {
+        return Optional.of(new ClosureVerdict.Refusal("T4-ME", "the project cannot be checked before it closes: " + withheld,
+                null, List.of(), ClosureVerdict.Recording.UNANSWERABLE));
+    }
+
+    /**
      * T1-IE: what a build-fix item says when the build fails only in files that must not be changed -- where an
      * allowed fix lies, and what to answer when there is none. Before, the item named the failure in a protected test
      * and evolution was asked for it 20 times in a row (run 2026-11-23_03-29-34), answering each time that the file
@@ -205,8 +216,11 @@ public final class ClosureEvaluator {
      */
     Optional<ClosureVerdict.Refusal> boot(Attempt attempt) {
         if (bootGate == null) return Optional.empty();
-        Optional<String> failure = bootGate.verifyBootsAndServes(attempt.cycleId(), attempt.specification(),
-                attempt.behaviouralCriteria().get(), true);
+        var withheld = bootGate.withheld();
+        if (withheld.isPresent()) return uncheckable(withheld.get());
+        Optional<String> failure = bootGate.observeForClosure(new CapabilityRunner.Scope(attempt.cycleId(), List.of(attempt.rootId())),
+                attempt.specification(), attempt.behaviouralCriteria().get(), true).refutation()
+                .map(com.walpro.autobuilder.run.goal.ClaimRefutation::description);
         if (failure.isEmpty()) return Optional.empty();
         // T4-DO: before asking the model to make the artifact runnable, the deterministic answer -- a jar with no
         // Main-Class whose sources name one (the 2026-08-28 regression series). Here it is only the closure-edge

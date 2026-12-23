@@ -13,7 +13,6 @@ import java.util.Optional;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -66,7 +65,7 @@ class ClosureClaimRefutalEndToEndTest {
                 .getCodeSource().getLocation().getPath()).getAbsolutePath();
         String command = javaBin + " -cp " + testClasses + " " + BootGateProbeServer.class.getName() + " {port}";
 
-        BootGate bootGate = new BootGate(true, command, "", 15000, 3000,
+        LaunchingBootGate bootGate = new LaunchingBootGate(true, command, "", 15000, 3000,
                 buildExecutor, new EndpointSurfaceQuery());
         bootGate.setFileBasePath(tempDir.toString());
         bootGate.setCriterionProbeSynthesizer(new CriterionProbeSynthesizer(null));  // deterministic path only; the model fallback is off by default
@@ -74,7 +73,8 @@ class ClosureClaimRefutalEndToEndTest {
         // Packageability is a precondition the verifier checks first and is not what this test is
         // about; it is stubbed to "packageable" so the boot half is what gets exercised.
         PackageGate packageGate = mock(PackageGate.class);
-        when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.empty());
+        when(packageGate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(new PackageGate.PackageObservation(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, Optional.empty(), false));
 
         return new BehaviouralClosureVerifier(packageGate, bootGate,
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));

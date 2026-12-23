@@ -120,35 +120,35 @@ class BootGateSharedRefusalReplayTest {
 
     @Test
     void theSharedRefusal_needsTwoRoutes_oneStatus_andOneRequestWithoutABody() {
-        var answers = new BootGate.RouteAnswers();
+        var answers = new ArtifactLauncher.RouteAnswers();
         answers.answered("GET", "/books", 404, false);
         assertThat(answers.sharedRefusal()).isEmpty();                       // one route says nothing shared
 
         answers.answered("POST", "/books", 404, true);
         assertThat(answers.sharedRefusal()).isEqualTo(OptionalInt.of(404));
 
-        var bodiesOnly = new BootGate.RouteAnswers();
+        var bodiesOnly = new ArtifactLauncher.RouteAnswers();
         bodiesOnly.answered("POST", "/books", 400, true);
         bodiesOnly.answered("POST", "/members", 400, true);
         assertThat(bodiesOnly.sharedRefusal()).isEmpty();                    // may be the derived bodies refused
 
-        var mixed = new BootGate.RouteAnswers();
+        var mixed = new ArtifactLauncher.RouteAnswers();
         mixed.answered("GET", "/books", 404, false);
         mixed.answered("GET", "/members", 200, false);
         assertThat(mixed.sharedRefusal()).isEmpty();
 
-        var served = new BootGate.RouteAnswers();
+        var served = new ArtifactLauncher.RouteAnswers();
         served.answered("GET", "/books", 200, false);
         served.answered("GET", "/members", 200, false);
         assertThat(served.sharedRefusal()).isEmpty();
 
-        var locked = new BootGate.RouteAnswers();
+        var locked = new ArtifactLauncher.RouteAnswers();
         locked.answered("GET", "/books", 401, false);
         locked.answered("POST", "/books", 401, true);
         assertThat(locked.sharedRefusal()).isEqualTo(OptionalInt.of(401));   // the class, not 404 alone
     }
 
-    private BootGate gate() {
+    private LaunchingBootGate gate() {
         BuildExecutor buildExecutor = mock(BuildExecutor.class);
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir(tempDir.toString())).thenReturn(tempDir.toString());
@@ -156,7 +156,7 @@ class BootGateSharedRefusalReplayTest {
         String testClasses = new File(BootGateProbeServer.class.getProtectionDomain()
                 .getCodeSource().getLocation().getPath()).getAbsolutePath();
         String command = javaBin + " -cp " + testClasses + " " + BootGateProbeServer.class.getName() + " {port}";
-        BootGate gate = new BootGate(true, command, "", 30_000, 3000, buildExecutor, new EndpointSurfaceQuery());
+        LaunchingBootGate gate = new LaunchingBootGate(true, command, "", 30_000, 3000, buildExecutor, new EndpointSurfaceQuery());
         gate.setFileBasePath(tempDir.toString());
         gate.setCriterionProbeSynthesizer(new CriterionProbeSynthesizer(null));
         gate.setSpecBehaviourQuery(new SpecEndpointBehaviourQuery());

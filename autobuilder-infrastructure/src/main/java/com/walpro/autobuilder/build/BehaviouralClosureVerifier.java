@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.build;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.build.ClosureClaimVerifier.DefectRecheck;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -99,8 +100,8 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
             return Optional.empty();
         }
 
-        String checkId = "closure-" + goalId;
-        if (packageGate.verifyPackageable(checkId).isPresent()) {
+        var scope = new CapabilityRunner.Scope("closure-" + goalId, List.of(goalId));
+        if (packageGate.observePackageable(scope).blocker().isPresent()) {
             // A tree that will not package is the build machinery's problem and has its own gates.
             // Refusing the closure here would block on an unrelated defect.
             log.info("T4-CU: cannot check {} closure claim — the artifact is not packageable", goalId);
@@ -125,10 +126,8 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
         // specification with no endpoints in it declares none — so a target that was never meant to
         // serve still yields no opinion on that axis. The expectation self-gates on the
         // specification's own markers rather than on a flag anyone has to remember to set.
-        // T4-CU: the attributing overload. The probes below know which criterion each verdict
-        // belongs to; asking for the prose-only one is what used to discard that here.
-        Optional<ClaimRefutation> contradiction = bootGate.verifyBootsAndServesWithAttribution(
-                checkId, specText, executable, modelFallbackAtClosure);
+        Optional<ClaimRefutation> contradiction = bootGate.observeForClosure(
+                scope, specText, executable, modelFallbackAtClosure).refutation();
         if (contradiction.isEmpty()) {
             // Deliberately NOT phrased as "the criteria hold". An empty result means no
             // contradiction was FOUND, which includes the case where the gate could construct no
@@ -162,13 +161,13 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
     @Override
     public DefectRecheck recheckObservedDefect(String goalId, String observedDefect, String specText) {
         if (observedDefect == null || observedDefect.isBlank()) return DefectRecheck.unobserved();
-        String checkId = "closure-" + goalId;
+        var scope = new CapabilityRunner.Scope("closure-" + goalId, List.of(goalId));
         var inputsBefore = publishedInputs();
-        if (packageGate.verifyPackageable(checkId).isPresent()) {
+        if (packageGate.observePackageable(scope).blocker().isPresent()) {
             log.info("T2-ET: cannot re-observe {} — the artifact is not packageable", goalId);
             return DefectRecheck.unobserved();
         }
-        BootGate.BootObservation now = bootGate.observeBootsAndServes(checkId, specText, List.of(), false);
+        BootGate.BootObservation now = bootGate.observeForClosure(scope, specText, List.of(), false);
         // T4-MG: the look is evidence for the inputs it was made on -- the same before the package build and after the
         // launch; a tree that changed in between ties it to none.
         var inputsAfter = publishedInputs();

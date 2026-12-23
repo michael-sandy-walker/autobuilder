@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.BootLooks;
 import com.walpro.autobuilder.testsupport.Commands;
 
 import com.walpro.autobuilder.testsupport.Progression;
@@ -953,8 +954,8 @@ public class GoalPlannerServiceClosureTest {
                 mock(com.walpro.autobuilder.build.BootGate.class);
         // T4-CU: closure calls the three-arg form, handing the gate the tree's SPEC-bound criteria
         // so it can execute them against the artifact it boots.
-        when(bootGate.verifyBootsAndServes(any(), any(), any(), anyBoolean()))
-                .thenReturn(java.util.Optional.of("GET /loans answers 404 — the mapping is not reachable"
+        when(bootGate.observeForClosure(any(), any(), any(), anyBoolean()))
+                .thenReturn(BootLooks.refuted("GET /loans answers 404 — the mapping is not reachable"
                         + " in the running application"));
         service.setBootGate(bootGate);
 
@@ -978,7 +979,7 @@ public class GoalPlannerServiceClosureTest {
                         && g.getDescription().contains("GET /loans answers 404"));
 
         // Gate passing → completion proceeds.
-        when(bootGate.verifyBootsAndServes(any(), any(), any(), anyBoolean())).thenReturn(java.util.Optional.empty());
+        when(bootGate.observeForClosure(any(), any(), any(), anyBoolean())).thenReturn(BootLooks.saw(java.util.Optional.empty()));
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()

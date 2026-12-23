@@ -9,7 +9,7 @@ import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
-import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.ArtifactLauncher;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
@@ -43,17 +43,17 @@ public class ProgramAdapter implements EntryAdapter {
 
     private final EndpointSurfaceQuery surface = new EndpointSurfaceQuery();
     private final BuildTool buildExecutor;
-    private final BootGate bootGate;
+    private final ArtifactLauncher launcher;
     private final String packageCommand;
     private final long runTimeoutMs;
 
-    public ProgramAdapter(BuildTool buildExecutor, BootGate bootGate,
+    public ProgramAdapter(BuildTool buildExecutor, ArtifactLauncher launcher,
                           // The command that packages a variant, the package gate's own.
                           @Value("${autobuilder.build.package-gate.command:mvn package -DskipTests}") String packageCommand,
                           // How long one command-style run may take before it is stopped and counts as not observed.
                           @Value("${autobuilder.reverse-engineering.command.run-timeout-ms:15000}") long runTimeoutMs) {
         this.buildExecutor = buildExecutor;
-        this.bootGate = bootGate;
+        this.launcher = launcher;
         this.packageCommand = packageCommand;
         this.runTimeoutMs = runTimeoutMs;
     }
@@ -108,17 +108,17 @@ public class ProgramAdapter implements EntryAdapter {
         List<Claim> served = claims.stream().filter(k -> k.kind() == EntryKind.SERVICE_STYLE).toList();
         List<Claim> runs = claims.stream().filter(k -> k.kind() == EntryKind.COMMAND_STYLE).toList();
         if (!served.isEmpty()) {
-            BootGate.ServeAttempt attempt = bootGate.serveOrWhy(dir);
+            ArtifactLauncher.ServeAttempt attempt = launcher.serveOrWhy(dir);
             if (attempt.served().isEmpty()) {
                 log.warn("T4-EK: variant {} built but did not serve -- {}", variant, attempt.why());
                 return new Ran(true, false, "built, but " + attempt.why());
             }
-            try (BootGate.Served app = attempt.served().get()) {
+            try (ArtifactLauncher.Served app = attempt.served().get()) {
                 // T4-EO: this start is asked once for the pages it shows a client with no cookies, so a claim that sends
                 // a form without having fetched its page is given the page first. The ways in are this tree's own.
                 for (String path : askable(routes(dir))) app.ask(path);
                 for (Claim k : readersFirst(served)) {
-                    BootGate.Served.Response r = app.send(k.sequence());
+                    ArtifactLauncher.Served.Response r = app.send(k.sequence());
                     boolean held = r.status() != null && r.status() == k.expected();
                     seen.get(k.id()).put(variant, new Observation(variant, r.status(), r.unobserved(),
                             Observation.clip(r.shown()), held, r.sent()));
@@ -137,9 +137,9 @@ public class ProgramAdapter implements EntryAdapter {
                         Files.createDirectories(file.getParent());
                         Files.writeString(file, f.getValue());
                     }
-                    Optional<BootGate.Ended> ended = bootGate.runToEnd(dir, k.run().args(), cwd, runTimeoutMs);
+                    Optional<ArtifactLauncher.Ended> ended = launcher.runToEnd(dir, k.run().args(), cwd, runTimeoutMs);
                     if (ended.isEmpty()) return new Ran(true, false, "built, but no packaged program was found to run");
-                    BootGate.Ended e = ended.get();
+                    ArtifactLauncher.Ended e = ended.get();
                     boolean held = e.exit() != null && e.exit() == k.expected() && (k.run().outputContains() == null
                             || (e.output() != null && e.output().contains(k.run().outputContains())));
                     seen.get(k.id()).put(variant, new Observation(variant, e.exit(), e.unobserved(), Observation.clip(e.output()), held, null,
@@ -179,10 +179,10 @@ public class ProgramAdapter implements EntryAdapter {
         if (paths.isEmpty()) return null;
         BuildOutcome build = buildExecutor.executeIn(dir.toString(), "reverse-engineering", packageCommand);
         if (build.failed()) return null;   // the variants say so themselves
-        BootGate.ServeAttempt attempt = bootGate.serveOrWhy(dir);
+        ArtifactLauncher.ServeAttempt attempt = launcher.serveOrWhy(dir);
         if (attempt.served().isEmpty()) return null;
-        List<BootGate.Served.Asked> asked = new ArrayList<>();
-        try (BootGate.Served app = attempt.served().get()) {
+        List<ArtifactLauncher.Served.Asked> asked = new ArrayList<>();
+        try (ArtifactLauncher.Served app = attempt.served().get()) {
             for (String path : paths) asked.add(app.ask(path));
         }
         return observed(asked);
@@ -196,10 +196,10 @@ public class ProgramAdapter implements EntryAdapter {
     }
 
     /** What was observed, in words; null when no way in redirected and no page carried a form. */
-    static String observed(List<BootGate.Served.Asked> asked) {
+    static String observed(List<ArtifactLauncher.Served.Asked> asked) {
         List<String> lines = new ArrayList<>();
         int plain = 0;
-        for (BootGate.Served.Asked a : asked) {
+        for (ArtifactLauncher.Served.Asked a : asked) {
             if (a.status() == null) continue;
             if (a.location() != null) {
                 lines.add("  GET " + a.path() + " -> " + a.status() + ", redirects to " + a.location());
@@ -242,7 +242,7 @@ public class ProgramAdapter implements EntryAdapter {
     public String startFailure(Path dir) {
         BuildOutcome build = buildExecutor.executeIn(dir.toString(), "reverse-engineering", packageCommand);
         if (build.failed()) return null;   // not a question of services: the variants say so themselves
-        BootGate.ServeAttempt attempt = bootGate.serveOrWhy(dir);
+        ArtifactLauncher.ServeAttempt attempt = launcher.serveOrWhy(dir);
         if (attempt.served().isEmpty()) return attempt.why();
         attempt.served().get().close();
         return null;

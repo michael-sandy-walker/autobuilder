@@ -28,9 +28,9 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.build.boot-gate.enabled` | Whether the completion edge starts the packaged artifact to check it boots. | `true` | `true` | `BootGate` |
-| `autobuilder.build.boot-gate.port-env-var` | The environment variable the started artifact reads its port from; empty passes none. | (empty) | `SERVER_PORT` | `BootGate` |
-| `autobuilder.build.boot-gate.readiness-timeout-ms` | How long the started artifact has to become ready before the boot gate fails it. | `60000` | `60000` | `BootGate` |
-| `autobuilder.build.boot-gate.request-timeout-ms` | The timeout of each request the boot gate sends to the started artifact. | `5000` | `5000` | `BootGate` |
+| `autobuilder.build.boot-gate.port-env-var` | The environment variable the started artifact reads its port from; empty passes none. | (empty) | `SERVER_PORT` | `ArtifactLauncher` |
+| `autobuilder.build.boot-gate.readiness-timeout-ms` | How long the started artifact has to become ready before the boot gate fails it. | `60000` | `60000` | `ArtifactLauncher` |
+| `autobuilder.build.boot-gate.request-timeout-ms` | The timeout of each request the boot gate sends to the started artifact. | `5000` | `5000` | `ArtifactLauncher` |
 | `autobuilder.build.command` | The command that compiles the target project. | `mvn compile` | `mvn compile` | `BuildExecutor` |
 | `autobuilder.build.criterion-probe.llm-fallback-enabled` | Whether a criterion the deterministic path cannot construct may fall back to a model call. | `false` |  | `CriterionProbeSynthesizer` |
 | `autobuilder.build.diagnostic-line-cap` | Trailing-line cap on the concatenated diagnostic block — bounds prompt cost. | `60` | `60` | `BuildToolProbeProperties` |

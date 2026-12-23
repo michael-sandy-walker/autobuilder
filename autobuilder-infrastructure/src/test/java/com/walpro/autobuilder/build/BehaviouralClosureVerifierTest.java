@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.build;
 
+import com.walpro.autobuilder.testsupport.BootLooks;
 import com.walpro.autobuilder.structure.CommandSurfaceQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ class BehaviouralClosureVerifierTest {
     void setUp() {
         verifier = new BehaviouralClosureVerifier(packageGate, bootGate,
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));
-        lenient().when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.empty());
+        lenient().when(packageGate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(packages(Optional.empty()));
     }
 
     @Test
@@ -55,12 +56,12 @@ class BehaviouralClosureVerifierTest {
         // T4-CU residual (1): this edge is the ONE caller BootGate reserves the fallback for, and
         // it passed false from the day it shipped. The assertion is on the argument, because
         // "designed on, wired off" is exactly how that went unnoticed for seven weeks.
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.empty()));
 
         verifier.refute("goal-1", List.of(EXECUTABLE), null);
 
-        verify(bootGate).verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), eq(true));
+        verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), eq(true));
     }
 
     @Test
@@ -68,20 +69,20 @@ class BehaviouralClosureVerifierTest {
         // The off-switch has to be real: the cap is 5 fallbacks per sweep and the breaker opens on
         // 5 consecutive failures, so one sweep against an unhealthy model is enough to open it.
         verifier.setModelFallbackAtClosure(false);
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.empty()));
 
         verifier.refute("goal-1", List.of(EXECUTABLE), null);
 
-        verify(bootGate).verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), eq(false));
+        verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), eq(false));
     }
 
     @Test
     void aCriterionTheArtifactRefutesBlocksTheClaim() {
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.of(new ClaimRefutation(
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.of(new ClaimRefutation(
                         "POST /books -> 400, but the running application answered 201",
-                        List.of(EXECUTABLE))));
+                        List.of(EXECUTABLE)))));
 
         assertThat(verifier.refute("goal-1", List.of(EXECUTABLE), null))
                 .hasValueSatisfying(r -> {
@@ -94,8 +95,8 @@ class BehaviouralClosureVerifierTest {
 
     @Test
     void aCriterionTheArtifactUpholdsIsNotRefuted() {
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.empty()));
 
         assertThat(verifier.refute("goal-1", List.of(EXECUTABLE), null)).isEmpty();
     }
@@ -113,8 +114,8 @@ class BehaviouralClosureVerifierTest {
 
         assertThat(verifier.refute("goal-1", List.of(ungroundable), null)).isEmpty();
 
-        verify(packageGate, never()).verifyPackageable(anyString());
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+        verify(packageGate, never()).observePackageable(org.mockito.ArgumentMatchers.any());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean());
     }
 
     @Test
@@ -124,30 +125,30 @@ class BehaviouralClosureVerifierTest {
         // closure instead of a third of them.
         assertThat(verifier.refute("goal-1", List.of(STRUCTURAL), null)).isEmpty();
 
-        verify(packageGate, never()).verifyPackageable(anyString());
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+        verify(packageGate, never()).observePackageable(org.mockito.ArgumentMatchers.any());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean());
     }
 
     @Test
     void onlyTheExecutableSubsetIsSentToTheGate() {
         // A work item usually mixes both kinds. Passing the structural ones through would ask the
         // gate to execute something it cannot, and its abstention would read as a pass.
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.empty()));
 
         verifier.refute("goal-1", List.of(STRUCTURAL, EXECUTABLE, STRUCTURAL), null);
 
-        verify(bootGate).verifyBootsAndServesWithAttribution(anyString(), isNull(), eq(List.of(EXECUTABLE)), anyBoolean());
+        verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of(EXECUTABLE)), anyBoolean());
     }
 
     @Test
     void anArtifactThatWillNotPackageIsNotEvidenceOfAFalseClaim() {
         // That is the build machinery's problem and it has its own gates. Refuting here would block
         // a closure on an unrelated defect.
-        when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.of("package failed"));
+        when(packageGate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(packages(Optional.of("package failed")));
 
         assertThat(verifier.refute("goal-1", List.of(EXECUTABLE), null)).isEmpty();
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), anyString(), any(), anyBoolean());
     }
 
     @Test
@@ -155,12 +156,12 @@ class BehaviouralClosureVerifierTest {
         // An empty specification text is deliberate: the closure edge already asks whether the
         // artifact satisfies the spec. Folding the spec in here would decide one work item's fate
         // on requirements it never claimed.
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean()))
-                .thenReturn(Optional.empty());
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean()))
+                .thenReturn(BootLooks.saw(Optional.empty()));
 
         verifier.refute("goal-1", List.of(EXECUTABLE), null);
 
-        verify(bootGate).verifyBootsAndServesWithAttribution(anyString(), isNull(), any(), anyBoolean());
+        verify(bootGate).observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), any(), anyBoolean());
     }
 
     @Test
@@ -176,7 +177,7 @@ class BehaviouralClosureVerifierTest {
 
     @Test
     void theSameDefectObservedAgainRefutesTheClosure() {
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false)))
                 .thenReturn(observation(false, Optional.of(ClaimRefutation.unattributed(DEFECT))));
 
         var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
@@ -188,7 +189,7 @@ class BehaviouralClosureVerifierTest {
     void aDifferentDefectMeansThisItemsRepairLanded() {
         // 13 of the 37 classified archive closures looked like this: the item's defect was gone and
         // the launch failed on the NEXT one. Refusing would keep a stale description as the work.
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false)))
                 .thenReturn(observation(false, Optional.of(ClaimRefutation.unattributed(
                         "the widget exits at startup (exit 1) - collaborator Frobnicator could not be found"))));
 
@@ -200,7 +201,7 @@ class BehaviouralClosureVerifierTest {
     /** T1-HN: the positive half -- seen to serve cleanly is evidence the journal can close the item on. */
     @Test
     void aCleanServingLaunchIsReportedAsSuch() {
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false)))
                 .thenReturn(observation(true, Optional.empty()));
 
         var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
@@ -211,7 +212,7 @@ class BehaviouralClosureVerifierTest {
     /** T1-HN: an abstained launch shows nothing either way. */
     @Test
     void anAbstainedLaunchIsNotACleanRun() {
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false)))
                 .thenReturn(BootGate.BootObservation.abstained());
 
         var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
@@ -221,11 +222,11 @@ class BehaviouralClosureVerifierTest {
 
     @Test
     void anUnpackageableTreeIsNoOpinionAndNeverLaunches() {
-        when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.of("does not package"));
+        when(packageGate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(packages(Optional.of("does not package")));
 
         assertThat(verifier.recheckObservedDefect("goal-1", DEFECT, null)).isEqualTo(
                 com.walpro.autobuilder.build.ClosureClaimVerifier.DefectRecheck.unobserved());
-        verify(bootGate, never()).observeBootsAndServes(anyString(), any(), any(), anyBoolean());
+        verify(bootGate, never()).observeForClosure(org.mockito.ArgumentMatchers.any(), any(), any(), anyBoolean());
     }
 
     /** T4-MG: a clean look is evidence for the published inputs it was made on, and for none if they changed during it. */
@@ -239,14 +240,14 @@ class BehaviouralClosureVerifierTest {
         verifier.setFiles(files);
         verifier.setRoles(roles);
         var published = CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"), roles);
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false)))
                 .thenReturn(observation(true, Optional.empty()));
 
         var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
         assertThat(recheck.servedCleanly()).isTrue();
         assertThat(recheck.observedInputs()).isEqualTo(published).isNotEmpty();
 
-        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false))).thenAnswer(call -> {
+        when(bootGate.observeForClosure(org.mockito.ArgumentMatchers.any(), isNull(), eq(List.of()), eq(false))).thenAnswer(call -> {
             files.writeFile("output/src/main/java/App.java", "class App { int changedDuringTheLook; }");
             return observation(true, Optional.empty());
         });
@@ -255,5 +256,9 @@ class BehaviouralClosureVerifierTest {
 
     private static BootGate.BootObservation observation(boolean served, Optional<ClaimRefutation> refutation) {
         return new BootGate.BootObservation(served, List.of(), List.of(), 0L, refutation);
+    }
+
+    private static PackageGate.PackageObservation packages(Optional<String> blocker) {
+        return new PackageGate.PackageObservation(com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, blocker, false);
     }
 }

@@ -60,10 +60,10 @@ class PackageGateTest {
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "[INFO] Building demo\n\u001B[1;31m[ERROR]\u001B[m Failed to execute goal repackage: Unable to find main class\n[ERROR] noise",
                         1234L, "mvn package -DskipTests", "cycle-9"));
-        var verifier = new BuiltInVerifier("mvn package -DskipTests", "", buildExecutor);
+        var verifier = new BuiltInVerifier("mvn package -DskipTests", "", buildExecutor, null);
         verifier.setBehaviourLogger(behaviourLogger);
         when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
-        PackageGate g = new PackageGate(true, "mvn package -DskipTests", buildExecutor, verifier, CapabilityRunner.unrecorded());
+        PackageGate g = new PackageGate(true, "mvn package -DskipTests", buildExecutor, new TreeVerification(verifier, CapabilityRunner.unrecorded()));
         g.setFileBasePath("/tmp/project");
 
         Optional<String> blocker = g.verifyPackageable("cycle-9");
@@ -558,7 +558,7 @@ class PackageGateTest {
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
         var verifier = mock(VerificationCapability.class);
-        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor).descriptor());
+        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor, null).descriptor());
         when(verifier.execute(any(), any())).thenReturn(new CapabilityResult.Success<>(
                 new VerificationCapability.Failed("no crates here", List.of("Cargo.toml"), false), List.of(), java.util.Map.of()));
         var recorded = new java.util.ArrayList<CapabilityRunner.Scope>();
@@ -570,7 +570,7 @@ class PackageGateTest {
                 return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
             }
         };
-        var g = new PackageGate(true, "", buildExecutor, verifier, runner);
+        var g = new PackageGate(true, "", buildExecutor, new TreeVerification(verifier, runner));
         g.setFileBasePath("/tmp/project");
 
         assertThat(g.verifyPackageable("look")).contains("no crates here");

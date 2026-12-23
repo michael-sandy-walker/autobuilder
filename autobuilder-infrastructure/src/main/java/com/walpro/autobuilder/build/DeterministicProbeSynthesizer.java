@@ -62,7 +62,7 @@ public final class DeterministicProbeSynthesizer {
      */
     static final String UNUSED_ID = "999999999";
 
-    /** Resolved by the executor against the first response — see {@code BootGate.resolveReferences}. */
+    /** Resolved by the executor against the first response — see {@code ArtifactLauncher.resolveReferences}. */
     private static final String CREATED_ID = "$1.id";
 
     /** The empty object: the minimal body that is valid JSON and satisfies no required field. */

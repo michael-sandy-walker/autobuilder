@@ -18,14 +18,14 @@ class BootGateStartFailureTest {
                 "Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure",
                 "\tat java.base/java.net.Socket.connect(Socket.java:751)",
                 "\t... 97 common frames omitted");
-        assertThat(BootGate.startFailure(tail))
+        assertThat(ArtifactLauncher.startFailure(tail))
                 .isEqualTo("com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure");
     }
 
     @Test
     void withoutACauseItsLastLinesSayIt() {
-        assertThat(BootGate.startFailure(List.of("starting", "port 8080 already in use", "\tat x.y(Z.java:1)", "")))
+        assertThat(ArtifactLauncher.startFailure(List.of("starting", "port 8080 already in use", "\tat x.y(Z.java:1)", "")))
                 .isEqualTo("starting | port 8080 already in use");
-        assertThat(BootGate.startFailure(List.of())).isEqualTo("it printed nothing");
+        assertThat(ArtifactLauncher.startFailure(List.of())).isEqualTo("it printed nothing");
     }
 }

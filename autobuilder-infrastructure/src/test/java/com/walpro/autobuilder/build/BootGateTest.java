@@ -44,10 +44,10 @@ class BootGateTest {
     private static final String SPEC_WITH_ENDPOINTS =
             "Build a REST service exposing GET /items, GET /missing and GET /failing endpoints.";
 
-    private BootGate gate(boolean enabled, String commandTemplate, String portEnvVar, long readinessTimeoutMs) {
+    private LaunchingBootGate gate(boolean enabled, String commandTemplate, String portEnvVar, long readinessTimeoutMs) {
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir(tempDir.toString())).thenReturn(tempDir.toString());
-        BootGate g = new BootGate(enabled, commandTemplate, portEnvVar, readinessTimeoutMs, 3000,
+        LaunchingBootGate g = new LaunchingBootGate(enabled, commandTemplate, portEnvVar, readinessTimeoutMs, 3000,
                 buildExecutor, new EndpointSurfaceQuery());
         g.setFileBasePath(tempDir.toString());
         return g;
@@ -76,7 +76,7 @@ class BootGateTest {
         assertThat(gate(false, "java -jar {artifact}", "", 500)
                 .verifyBootsAndServes("c", SPEC_WITH_ENDPOINTS)).isEmpty();
 
-        BootGate g = gate(true, "java -jar {artifact}", "", 500);
+        LaunchingBootGate g = gate(true, "java -jar {artifact}", "", 500);
         when(buildExecutor.isEnabled()).thenReturn(false);
         assertThat(g.verifyBootsAndServes("c", SPEC_WITH_ENDPOINTS)).isEmpty();
     }
@@ -105,10 +105,10 @@ class BootGateTest {
         Path candidate = Files.createDirectory(tempDir.resolve("candidate"));
         Path target = Files.createDirectory(candidate.resolve("target"));
         Files.writeString(target.resolve("app.jar"), "fixture");
-        BootGate gate = gate(true, "false", "", 2000);
+        LaunchingBootGate gate = gate(true, "false", "", 2000);
 
         assertThat(gate.verifyBootsAndServes("live", SPEC_WITH_ENDPOINTS)).isEmpty();
-        assertThat(gate.observeBootsAndServesIn(candidate, "candidate", SPEC_WITH_ENDPOINTS, List.of()).refutation())
+        assertThat(gate.observeCandidate(candidate, new com.walpro.autobuilder.port.CapabilityRunner.Scope("candidate", List.of()), SPEC_WITH_ENDPOINTS, List.of()).refutation())
                 .hasValueSatisfying(refutation -> assertThat(refutation.description()).contains("exit 1"));
     }
 
@@ -764,7 +764,7 @@ class BootGateTest {
     void aLookAtThePublishedTree_isKeptForThePlanner() throws Exception {
         packagedArtifact();
         var looks = new ObservedBehaviour();
-        BootGate gate = gate(true, probeServerCommand(), "", 30_000);
+        LaunchingBootGate gate = gate(true, probeServerCommand(), "", 30_000);
         gate.setObservedBehaviour(looks);
 
         assertThat(gate.verifyBootsAndServes("c", "Build a REST service exposing the GET /items endpoint.")).isEmpty();
@@ -795,9 +795,9 @@ class BootGateTest {
         Files.createDirectories(base.resolve("target"));
         writeMinimalJar(base.resolve("target/app.jar"));
         try {
-            BootGate g = new BootGate(true, "java -jar {artifact}", "", 5000, 3000, buildExecutor, new EndpointSurfaceQuery());
+            LaunchingBootGate g = new LaunchingBootGate(true, "java -jar {artifact}", "", 5000, 3000, buildExecutor, new EndpointSurfaceQuery());
 
-            BootGate.Ended ended = g.runArtifactToEnd(base.resolve("target/app.jar"), java.util.List.of(), base, 30_000).orElseThrow();
+            ArtifactLauncher.Ended ended = g.launcher.runArtifactToEnd(base.resolve("target/app.jar"), java.util.List.of(), base, 30_000).orElseThrow();
 
             assertThat(ended.exit()).isEqualTo(1);
             assertThat(ended.output()).contains("no main manifest attribute");
@@ -828,7 +828,7 @@ class BootGateTest {
         try {
             when(buildExecutor.isEnabled()).thenReturn(true);
             when(buildExecutor.resolveWorkingDir(relBase.toString())).thenReturn(relBase.toString());
-            BootGate g = new BootGate(true, "java -jar {artifact}", "", 5000, 3000,
+            LaunchingBootGate g = new LaunchingBootGate(true, "java -jar {artifact}", "", 5000, 3000,
                     buildExecutor, new EndpointSurfaceQuery());
             g.setFileBasePath(relBase.toString());
 
@@ -894,7 +894,7 @@ class BootGateTest {
         // re-test this — the edge is only reached on a root-closure attempt, and the very next run
         // (109 cycles) never got there — so the bound is pinned here instead.
         packagedArtifact();   // without this the gate abstains before it ever probes
-        BootGate g = gate(true, probeServerCommand(), "", 30_000);
+        LaunchingBootGate g = gate(true, probeServerCommand(), "", 30_000);
         CriterionProbeSynthesizer synthesizer = mock(CriterionProbeSynthesizer.class);
         // Nothing is probeable by either path, so every criterion is a fallback candidate.
         when(synthesizer.synthesize(org.mockito.ArgumentMatchers.any(),
@@ -917,7 +917,7 @@ class BootGateTest {
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.eq(true));
-        verify(synthesizer, org.mockito.Mockito.atMost(BootGate.MAX_MODEL_FALLBACKS_PER_SWEEP))
+        verify(synthesizer, org.mockito.Mockito.atMost(ArtifactLauncher.MAX_MODEL_FALLBACKS_PER_SWEEP))
                 .synthesize(org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(),
@@ -929,7 +929,7 @@ class BootGateTest {
         // The three in-cycle callers must keep the deterministic-only path that T4-CY's
         // measurement demanded.
         packagedArtifact();
-        BootGate g = gate(true, probeServerCommand(), "", 30_000);
+        LaunchingBootGate g = gate(true, probeServerCommand(), "", 30_000);
         CriterionProbeSynthesizer synthesizer = mock(CriterionProbeSynthesizer.class);
         when(synthesizer.synthesize(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
@@ -946,8 +946,8 @@ class BootGateTest {
                 org.mockito.ArgumentMatchers.eq(true));
     }
 
-    private BootGate gateProbing(List<CriterionProbeSynthesizer.ProbeRequest> sequence) {
-        BootGate g = gate(true, probeServerCommand(), "", 30_000);
+    private LaunchingBootGate gateProbing(List<CriterionProbeSynthesizer.ProbeRequest> sequence) {
+        LaunchingBootGate g = gate(true, probeServerCommand(), "", 30_000);
         CriterionProbeSynthesizer synthesizer = mock(CriterionProbeSynthesizer.class);
         // T4-DB added a per-call model-fallback flag, so the gate calls the four-argument form.
         // Stubbing only the three-argument one made this mock silently return empty and the test
@@ -1070,8 +1070,8 @@ class BootGateTest {
                 "2026-07-30T04:50:40.215+02:00  INFO 1281328 --- [io-44943-exec-1] o.a.c.C.[Tomcat]"
                         + " : ERROR no mapping for /books on localhost:44943"));
 
-        String a = BootGate.summariseOutput(first);
-        String b = BootGate.summariseOutput(second);
+        String a = ArtifactLauncher.summariseOutput(first);
+        String b = ArtifactLauncher.summariseOutput(second);
 
         assertThat(a).isEqualTo(b);
         // The substance survives — only the per-run tokens go.
@@ -1095,7 +1095,7 @@ class BootGateTest {
                 "  INFO 1279961 --- [           main] o.s.web.servlet.DispatcherServlet"
                         + " : Completed initialization in 0 ms"));
 
-        String summary = BootGate.summariseOutput(healthy);
+        String summary = ArtifactLauncher.summariseOutput(healthy);
 
         assertThat(summary).doesNotContain("DispatcherServlet").doesNotContain("Tomcat");
         assertThat(summary).contains("nothing diagnostic");
@@ -1111,7 +1111,7 @@ class BootGateTest {
                 "  ERROR --- [main] o.s.boot.SpringApplication : Application run failed",
                 "java.lang.IllegalStateException: Ensure that the compiler uses the '-parameters' flag"));
 
-        String summary = BootGate.summariseOutput(withCause);
+        String summary = ArtifactLauncher.summariseOutput(withCause);
 
         assertThat(summary).contains("-parameters");
         assertThat(summary).doesNotContain("Completed initialization");
@@ -1204,7 +1204,7 @@ class BootGateTest {
                 "Action:",
                 "If you want an embedded database (H2, HSQL or Derby), please put it on the classpath."));
 
-        String summary = BootGate.summariseOutput(tail, true);
+        String summary = ArtifactLauncher.summariseOutput(tail, true);
 
         assertThat(summary).contains("Failed to configure a DataSource");
         assertThat(summary).doesNotContain("cancelling refresh attempt");
@@ -1215,7 +1215,7 @@ class BootGateTest {
         Deque<String> tail = new ArrayDeque<>(List.of(
                 "no main manifest attribute, in /out/target/app-0.0.1-SNAPSHOT.jar"));
 
-        assertThat(BootGate.summariseOutput(tail, true))
+        assertThat(ArtifactLauncher.summariseOutput(tail, true))
                 .contains("no main manifest attribute");
     }
 
@@ -1228,9 +1228,9 @@ class BootGateTest {
                 "Initializing Spring DispatcherServlet 'dispatcherServlet'",
                 "Completed initialization in 12 ms"));
 
-        assertThat(BootGate.summariseOutput(tail, false))
+        assertThat(ArtifactLauncher.summariseOutput(tail, false))
                 .isEqualTo("the process logged nothing diagnostic before the observation ended");
-        assertThat(BootGate.summariseOutput(tail))
+        assertThat(ArtifactLauncher.summariseOutput(tail))
                 .isEqualTo("the process logged nothing diagnostic before the observation ended");
     }
     // ---- T1-FV: a derived body carries components the interface never accepts ----
@@ -1247,7 +1247,7 @@ class BootGateTest {
                 + "with JSON body {\"message\": \"<reason>\"}.";
         String derived = "{\"bookId\":999999999,\"memberId\":999999999,\"returned\":true}";
 
-        Optional<String> minimal = BootGate.minimalBodyFor(criterion, derived);
+        Optional<String> minimal = ArtifactLauncher.minimalBodyFor(criterion, derived);
 
         // Exact, not "contains": this string is the third link in a chain whose other two
         // links were measured against the booted artefact — the derived body drew 400, and
@@ -1259,7 +1259,7 @@ class BootGateTest {
     /** Nothing dropped means the reduction settles nothing, so there is no second opinion to offer. */
     @Test
     void minimalBody_abstainsWhenTheCriterionNamesEveryField() {
-        Optional<String> minimal = BootGate.minimalBodyFor(
+        Optional<String> minimal = ArtifactLauncher.minimalBodyFor(
                 "POST /loans with a bookId and a memberId returns 404",
                 "{\"bookId\":1,\"memberId\":2}");
 
@@ -1269,7 +1269,7 @@ class BootGateTest {
     /** Dropping everything would send a body the criterion cannot vouch for either. */
     @Test
     void minimalBody_abstainsWhenTheCriterionNamesNoField() {
-        Optional<String> minimal = BootGate.minimalBodyFor(
+        Optional<String> minimal = ArtifactLauncher.minimalBodyFor(
                 "POST /loans returns 404 when the referenced records are absent",
                 "{\"bookId\":1,\"returned\":true}");
 
@@ -1282,7 +1282,7 @@ class BootGateTest {
      */
     @Test
     void minimalBody_doesNotLetOneFieldNameClaimAnother() {
-        Optional<String> minimal = BootGate.minimalBodyFor(
+        Optional<String> minimal = ArtifactLauncher.minimalBodyFor(
                 "POST /loans with a non-existent bookId returns 404",
                 "{\"bookId\":1,\"id\":7}");
 
@@ -1293,25 +1293,25 @@ class BootGateTest {
     /** An unparseable or non-object body offers nothing to reduce. */
     @Test
     void minimalBody_abstainsOnAnythingItCannotRead() {
-        assertThat(BootGate.minimalBodyFor("names bookId", "not json at all")).isEmpty();
-        assertThat(BootGate.minimalBodyFor("names bookId", "[1,2,3]")).isEmpty();
-        assertThat(BootGate.minimalBodyFor("names bookId", "")).isEmpty();
-        assertThat(BootGate.minimalBodyFor(null, "{\"bookId\":1}")).isEmpty();
+        assertThat(ArtifactLauncher.minimalBodyFor("names bookId", "not json at all")).isEmpty();
+        assertThat(ArtifactLauncher.minimalBodyFor("names bookId", "[1,2,3]")).isEmpty();
+        assertThat(ArtifactLauncher.minimalBodyFor("names bookId", "")).isEmpty();
+        assertThat(ArtifactLauncher.minimalBodyFor(null, "{\"bookId\":1}")).isEmpty();
     }
 
 
     /** T4-CQ: a declared route is asked where the artifact serves it, and never prefixed twice. */
     @Test
     void aDeclaredPathIsAskedUnderTheServedPrefix() {
-        BootGate g = gate(true, "true", "", 1000);
-        org.springframework.test.util.ReflectionTestUtils.setField(g, "servedPrefix", "/widgets");
+        LaunchingBootGate g = gate(true, "true", "", 1000);
+        org.springframework.test.util.ReflectionTestUtils.setField(g.launcher, "servedPrefix", "/widgets");
 
-        assertThat(g.served("/gadgets/add")).isEqualTo("/widgets/gadgets/add");
-        assertThat(g.served("/widgets/gadgets/add")).isEqualTo("/widgets/gadgets/add");
-        assertThat(g.served("/widgets")).isEqualTo("/widgets");
+        assertThat(g.launcher.served("/gadgets/add")).isEqualTo("/widgets/gadgets/add");
+        assertThat(g.launcher.served("/widgets/gadgets/add")).isEqualTo("/widgets/gadgets/add");
+        assertThat(g.launcher.served("/widgets")).isEqualTo("/widgets");
 
-        org.springframework.test.util.ReflectionTestUtils.setField(g, "servedPrefix", "");
-        assertThat(g.served("/gadgets/add")).isEqualTo("/gadgets/add");
+        org.springframework.test.util.ReflectionTestUtils.setField(g.launcher, "servedPrefix", "");
+        assertThat(g.launcher.served("/gadgets/add")).isEqualTo("/gadgets/add");
     }
 
     /**

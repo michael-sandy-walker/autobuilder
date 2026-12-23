@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.build;
 
 import com.walpro.autobuilder.capability.api.VerificationCapability.Answer;
-import com.walpro.autobuilder.capability.api.VerificationCapability.Check;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Failed;
 import com.walpro.autobuilder.capability.api.VerificationCapability.NotMeasured;
 import com.walpro.autobuilder.capability.api.VerificationCapability.Passed;
@@ -24,7 +23,7 @@ import static org.mockito.Mockito.when;
 class BuiltInVerifierTest {
     @TempDir Path tree;
     private final BuildExecutor builds = mock(BuildExecutor.class);
-    private final BuiltInVerifier verifier = new BuiltInVerifier("package", "", builds);
+    private final BuiltInVerifier verifier = new BuiltInVerifier("package", "", builds, null);
 
     @Test
     void aTreeThatBuildsPasses() {
@@ -59,6 +58,6 @@ class BuiltInVerifierTest {
 
     private Answer packaging(BuildResult result, String output) {
         when(builds.executeIn(any(), any(), any())).thenReturn(new BuildOutcome(result, output, 1, "package", "c"));
-        return ((CapabilityResult.Success<Answer>) verifier.execute(new Request(Check.PACKAGE, tree.toString(), "c"), null)).output();
+        return ((CapabilityResult.Success<Answer>) verifier.execute(Request.packaging(tree.toString(), "c"), null)).output();
     }
 }

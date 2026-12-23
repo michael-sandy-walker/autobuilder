@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.coldread.entry;
 
-import com.walpro.autobuilder.build.BootGate.Served.Asked;
+import com.walpro.autobuilder.build.ArtifactLauncher.Served.Asked;
 import com.walpro.autobuilder.build.ProbeSession;
 import org.junit.jupiter.api.Test;
 

@@ -76,6 +76,7 @@ Operations:
 - `project_run_lifecycle_runbook.md`: start/stop/monitor runs, watcher traps, `early_stop.sh`, `bundle.py`, versioned toy cases; another agent may run in parallel; preflight posts an adopted seed itself (T6-W); preflight builds the WORKING TREE (2026-12-18). reset an adopted case's tree before a run (2026-12-24). (reviewed 2026-12-24)
 - `project_log_and_backup_conventions.md` (+ superseded `project_tests_rotate_live_logs.md`): current run = unsuffixed `logs/behaviour.ndjson`, concatenated pretty JSON; tests use a scratch `FILE_BASE_PATH`. (reviewed 2026-09-08)
 - `reference_t4m_architecture_diagrams.md`: before/after T4-M diagrams (`docs/snapshots/2026-12-21-t4m-architecture/`, also a claude.ai artifact) for the big picture; a snapshot, the designs win. (reviewed 2026-12-21)
+- `project_data_autobuilder_folder.md`: `data/autobuilder` = a run asked to build a loop like Autobuilder (2026-12-15); untracked, the only copy, never delete or commit unasked. (reviewed 2026-12-24)
 - `reference_observatory.md`: `observatory/` submodule = local dashboard (roadmap, tickets, git, test reports, live events), port 8090; its writes (reviews carried out at once, findings, nudges); run `check_page.js` after any live.js change. (reviewed 2026-11-25)
 ## Feedback
 How to work:
@@ -100,6 +101,7 @@ How to work:
 - `feedback_decide_requiredness_before_the_outcome.md`: never make closure pass by reclassifying failed work (required -> optional, open -> subsumed); the journal's rule wins; relax only before the outcome (step 6 reverted, 2026-12-13). (reviewed 2026-12-13)
 - `feedback_when_a_guard_needs_a_guard_simplify.md`: a guard for a guard = propose the simpler cut (mostly deletion); twice in T4-EK. (reviewed 2026-11-10)
 - `feedback_local_means_no_call_cost.md`: token cost is free; wall-clock, context and memory are not. (reviewed 2026-09-27)
+- `feedback_keep_the_data_a_note_refers_to.md`: copy data a note cites out of the temporary folder to `~/.autobuilder/...` and name the path in the note (2026-12-24). (reviewed 2026-12-24)
 - `feedback_never_edit_a_running_script.md`: never edit preflight.sh or its inputs mid-run (git ops count). (reviewed 2026-09-24)
 - `feedback_no_heavy_mvn_beside_a_live_run.md`: no suite/tests/graph queries beside a live run; pgrep the driver first. (reviewed 2026-11-03)
 - `feedback_no_build_beside_a_running_suite.md`: never compile or test while a background suite runs in the same checkout; shared target/ broke a suite (139 class-loading errors, 2026-12-06). (reviewed 2026-12-07)

@@ -22,7 +22,8 @@ metadata:
   - A derived-test writing cut off by a restart or a failed model call is not taken up again: `DerivedTests.ensureFor` is called only when a root goal is set or an input is added. Read in the code, not seen in a run. A writing held back by a withdrawn capability does go on.
   - An import brings its project's open build repairs along as required goals of this one. In the run above it was subsumed at the first good build and held nothing up.
 - **Built-in versions:** a capability's version is the digest of its own class, so a change only in a helper it uses (`PromptSources`, `SubgoalScopePromptBuilder`, `ArtifactLauncher`) keeps the version.
-- `data/autobuilder/` (61 MB, from 2026-12-15) is untracked and was left alone.
+- **Data of the day kept:** the scratch project with the import (its three runs, logs and plan) in `~/.autobuilder/scratch-projects/2026-12-24_firestarter-seed-with-clitarget/`, the drivers' outputs in `~/.autobuilder/kernel-drivers/2026-12-24_0be3732b/`, each with a README.
+- `data/autobuilder/` (untracked) is a run asked to build a loop like Autobuilder; it stays: [[project-data-autobuilder-folder]].
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED
 

@@ -1,20 +1,16 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.port.ModelPort;
-
-import com.walpro.autobuilder.client.LlmCallContext;
-import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.port.Message;
+import com.walpro.autobuilder.capability.api.SpecificationReadingCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.platform.FileService;
-import lombok.RequiredArgsConstructor;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import com.walpro.autobuilder.run.goal.SeedRequirements;
 import com.walpro.autobuilder.run.goal.SeedObligationsFile;
@@ -26,10 +22,8 @@ import com.walpro.autobuilder.run.goal.SeedObligationsFile;
  * fix for a false completion or a false incompletion: a rule a model would not confirm halted a
  * finished run, and "the whole test suite passes" was put to a model reading source while the test
  * gate had just run it green. An operator adopting a third project would have to know all of that.
- * The local model splits the seed and marks each line in one call, prompt measured on all five
- * targets' seeds on 2026-09-24 before this was wired; on 2026-09-25 a line about what the delivered
- * tests must assert moved from rule to check, after structdiff run 4 finished with three entry points
- * asserted only as non-null and closure never asked about it.
+ * A {@link SpecificationReadingCapability} splits the seed and says of each line how it is answered; this writes the
+ * file. One that is withdrawn or fails leaves no file, and the derived split stands.
  *
  * <p><b>Still the operator's to correct.</b> The written file is a proposal: it reads back
  * {@code PRISTINE}, and a hand edit reads back {@code EDITED} and is never overwritten. This only
@@ -44,35 +38,35 @@ import com.walpro.autobuilder.run.goal.SeedObligationsFile;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 @ConditionalOnProperty(name = "autobuilder.obligations.generate", havingValue = "true")
 public class SeedObligationsGenerator {
-
-    private static final String CHECK = "check:";
-
-    static final String SYSTEM_PROMPT = """
-            You split a software specification into its obligations: one obligation per line, nothing else.
-
-            Each line must stand alone. Carry the subject into it: write "GET /books/{id} returns 404 when the book is absent", never "404 if absent". One claim per line: where a sentence lists several things ("a menu with Start, Pause and Exit"), write one line for each. Use the specification's own words and values; never add a requirement, a value or a name it does not state. Leave out titles, greetings and sentences that only describe the task ("Your task is ...").
-
-            Then mark each line with exactly one prefix:
-
-            "check:" -- the finished result can be examined for it -- by reading the code, running the program, or calling it. Most lines are this.
-            "rule:" -- it says HOW the work is to be done, or how to behave while doing it, and no inspection of the finished result could confirm it. Examples: "Work inside the project as it is.", "If a test fails, the test is what is wrong.", "Do not assume a result; observe it."
-            "gate: tests" -- it says that the project's own test suite passes. Only a line whose whole claim is that the tests pass gets this prefix, followed by that claim in the specification's words. A line saying what the tests must cover is check:, not gate: tests.
-
-            A line saying what the delivered code or tests must contain, assert or do is check:, even when it is phrased as an instruction ("A test must assert the value it returns", "Add tests under src/test/java"): reading the result answers it. A line forbidding changes to something that already exists is rule:, because the finished result alone does not show what was changed.
-
-            When unsure between check: and rule:, write check:.
-
-            Output only the lines, each starting with its prefix exactly as written above: "check:", "rule:" or "gate: tests". No numbering, no headings, no blank lines, no commentary.
-            """;
 
     /** What the marker itself means, for a gate line the model wrote without its claim. */
     static final String TEST_GATE_CLAIM = "The project's own test suite passes.";
 
-    private final ModelPort llmClient;
+    /** What the log and the journal name a reading by: it belongs to no cycle. */
+    private static final String WORK = "seed-obligations";
+
+    private final SpecificationReadingCapability reader;
+    private final CapabilityRunner runner;
     private final FileService fileService;
+    private GoalTree goals;
+
+    public SeedObligationsGenerator(SpecificationReadingCapability reader, CapabilityRunner runner, FileService fileService) {
+        if (!reader.descriptor().contracts().contains(SpecificationReadingCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Specification reader " + reader.descriptor().reference()
+                    + " does not answer the specification reading contract " + SpecificationReadingCapability.CONTRACT);
+        }
+        this.reader = reader;
+        this.runner = runner;
+        this.fileService = fileService;
+    }
+
+    /** The goal a reading serves; optional (a reading is recorded under no goal without it). */
+    @Autowired(required = false)
+    void useGoals(GoalTree goals) {
+        this.goals = goals;
+    }
 
     /**
      * Write the obligations file for {@code seedText} when the target has nothing usable. Never
@@ -93,7 +87,7 @@ public class SeedObligationsGenerator {
                 log.info("T4-CQ: {} is {} -- kept, not regenerated", path, state);
                 return;
             }
-            List<String> lines = parse(ask(seedText, List.of()));
+            List<String> lines = ask(seedText, List.of());
             // The objective is the one sentence the operator wrote as "finished"; a split without it
             // leaves closure never asking it. Asked once more, naming what was left out; still
             // missing, the seed's own words are added as a check -- the direction that can only add
@@ -102,7 +96,7 @@ public class SeedObligationsGenerator {
             if (!missing.isEmpty()) {
                 log.warn("T4-CQ: the generated split leaves out {} OBJECTIVE clause(s) {} -- asking again",
                         missing.size(), missing);
-                List<String> retried = parse(ask(seedText, missing));
+                List<String> retried = ask(seedText, missing);
                 List<String> stillMissing = ObjectiveCoverage.missing(seedText, retried);
                 if (stillMissing.size() < missing.size()) {
                     lines = retried;
@@ -152,55 +146,28 @@ public class SeedObligationsGenerator {
         return sb.toString();
     }
 
-    private String ask(String seedText, List<String> leftOut) {
-        String user = "SPECIFICATION:\n" + withoutContext(seedText);
-        if (!leftOut.isEmpty()) {
-            user += "\n\nAn earlier split left out part of the specification's OBJECTIVE. The lines must "
-                    + "also carry: " + String.join("; ", leftOut);
-        }
-        List<Message> messages = List.of(
-                new Message("system", SYSTEM_PROMPT),
-                new Message("user", user));
-        ResponseEntity<ChatResponse> resp;
-        try (var purpose = LlmCallContext.scopeIfUnscoped("seed-obligations")) {
-            resp = llmClient.ask(messages);
-        }
-        return resp.getBody() == null ? "" : resp.getBody().getFirstContent();
+    /** The obligations as file lines; none when the reading gives no usable answer. */
+    private List<String> ask(String seedText, List<String> leftOut) {
+        var root = goals == null ? null : goals.rootGoalEntity();
+        var scope = new CapabilityRunner.Scope(WORK, root == null ? List.of() : List.of(root.getId()));
+        var request = new SpecificationReadingCapability.Request(withoutContext(seedText), leftOut, WORK);
+        return switch (runner.run(reader, request, scope, answer -> answer instanceof SpecificationReadingCapability.Read)) {
+            case CapabilityResult.Failure<SpecificationReadingCapability.Answer> failure ->
+                    throw new IllegalStateException(failure.explanation());
+            case CapabilityResult.Success<SpecificationReadingCapability.Answer> success ->
+                    success.output() instanceof SpecificationReadingCapability.Read read
+                            ? read.obligations().stream().map(SeedObligationsGenerator::line).toList() : List.of();
+        };
     }
 
-    /**
-     * The model's answer as file lines: {@code check:} dropped (an unmarked line IS a check),
-     * {@code rule:} kept, any {@code gate:} line written as {@code gate: tests} -- the one gate
-     * there is -- and a line with no known prefix kept as an ordinary obligation.
-     */
-    static List<String> parse(String answer) {
-        List<String> out = new ArrayList<>();
-        if (answer == null) return out;
-        for (String raw : answer.split("\\R")) {
-            String line = raw.strip().replaceFirst("^(?:[-*]|\\d+[.)])\\s+", "");
-            if (line.isEmpty() || line.startsWith("#") || line.startsWith("```")) continue;
-            String lower = line.toLowerCase(Locale.ROOT);
-            if (lower.startsWith(CHECK)) {
-                add(out, line.substring(CHECK.length()).strip());
-            } else if (SeedRequirements.isRule(line)) {
-                String rest = line.substring(SeedRequirements.RULE_MARKER.length()).strip();
-                if (!rest.isEmpty()) out.add(SeedRequirements.RULE_MARKER + " " + rest);
-            } else if (lower.startsWith(SeedRequirements.GATE_MARKER)) {
-                String rest = line.substring(SeedRequirements.GATE_MARKER.length()).strip();
-                if (rest.toLowerCase(Locale.ROOT).startsWith(SeedRequirements.GATE_TESTS)) {
-                    rest = rest.substring(SeedRequirements.GATE_TESTS.length()).strip();
-                }
-                out.add(SeedRequirements.GATE_MARKER + " " + SeedRequirements.GATE_TESTS + " "
-                        + (rest.isEmpty() ? TEST_GATE_CLAIM : rest));
-            } else {
-                add(out, line);
-            }
-        }
-        return out;
-    }
-
-    private static void add(List<String> out, String line) {
-        if (!line.isEmpty()) out.add(line);
+    /** An obligation as the file has it: a check without a marker, the others with theirs. */
+    private static String line(SpecificationReadingCapability.Obligation o) {
+        return switch (o.kind()) {
+            case CHECK -> o.text();
+            case RULE -> SeedRequirements.RULE_MARKER + " " + o.text();
+            case TESTS_PASS -> SeedRequirements.GATE_MARKER + " " + SeedRequirements.GATE_TESTS + " "
+                    + (o.text().isEmpty() ? TEST_GATE_CLAIM : o.text());
+        };
     }
 
     private static boolean isCheckable(String line) {

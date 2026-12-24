@@ -1,6 +1,9 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.capability.api.SpecificationReadingCapability;
 import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
@@ -29,7 +32,7 @@ class SeedObligationsGeneratorTest {
 
     @Test
     void checkIsDroppedRuleKeptAndABareGateLineCarriesTheMarkersOwnClaim() {
-        List<String> lines = SeedObligationsGenerator.parse("""
+        List<String> lines = lines("""
                 check: Every widget route is covered by a test.
                 rule: Work inside the project as it is.
                 gate: tests
@@ -46,7 +49,7 @@ class SeedObligationsGeneratorTest {
     /** An unknown prefix can only add a question at closure, never remove one. */
     @Test
     void aLineWithNoKnownPrefixStaysAnObligation() {
-        assertThat(SeedObligationsGenerator.parse("- must: The widget total is shown.\n\n1. rule: Be kind."))
+        assertThat(lines("- must: The widget total is shown.\n\n1. rule: Be kind."))
                 .containsExactly("must: The widget total is shown.", "rule: Be kind.");
     }
 
@@ -54,7 +57,7 @@ class SeedObligationsGeneratorTest {
     void writesAMarkedFileTheReadersUnderstand() throws Exception {
         FileService files = mock(FileService.class);
         when(files.exists(SeedObligationsFile.PATH)).thenReturn(false);
-        var generator = new SeedObligationsGenerator(answering("""
+        var generator = generator(answering("""
                 check: Every widget route is covered by a test.
                 rule: Work inside the project as it is.
                 gate: tests The whole suite passes.
@@ -81,7 +84,7 @@ class SeedObligationsGeneratorTest {
         when(files.readFile(SeedObligationsFile.PATH)).thenReturn(edited);
         LLMClient llm = mock(LLMClient.class);
 
-        new SeedObligationsGenerator(llm, files).ensureFor(SEED);
+        generator(llm, files).ensureFor(SEED);
 
         verify(llm, never()).ask(any());
         verify(files, never()).writeFile(anyString(), anyString());
@@ -93,9 +96,52 @@ class SeedObligationsGeneratorTest {
         FileService files = mock(FileService.class);
         when(files.exists(SeedObligationsFile.PATH)).thenReturn(false);
 
-        new SeedObligationsGenerator(answering("rule: Work carefully.\ngate: tests"), files).ensureFor(SEED);
+        generator(answering("rule: Work carefully.\ngate: tests"), files).ensureFor(SEED);
 
         verify(files, never()).writeFile(anyString(), anyString());
+    }
+
+    private static SeedObligationsGenerator generator(LLMClient llm, FileService files) {
+        return new SeedObligationsGenerator(new BuiltInSpecificationReader(llm), CapabilityRunner.unrecorded(), files);
+    }
+
+    /** The lines written for {@code reply}. */
+    private static List<String> lines(String reply) {
+        try {
+            FileService files = mock(FileService.class);
+            generator(answering(reply + "\ncheck: every widget route is covered by a test, and the suite passes"), files).ensureFor(SEED);
+            var written = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(files).writeFile(eq(SeedObligationsFile.PATH), written.capture());
+            var all = written.getValue().lines().filter(l -> !l.startsWith("#") && !l.isBlank()).toList();
+            return all.subList(0, all.size() - 1);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** T4-ME: another reader's obligations are written with the file's markers; one that fails leaves no file. */
+    @Test
+    void anotherReadersObligationsAreWritten_andAWithdrawnOneLeavesTheDerivedSplit() throws Exception {
+        var reader = mock(SpecificationReadingCapability.class);
+        when(reader.descriptor()).thenReturn(new BuiltInSpecificationReader(mock(LLMClient.class)).descriptor());
+        when(reader.execute(any(), any())).thenReturn(
+                new CapabilityResult.Success<>(new SpecificationReadingCapability.Read(List.of(
+                        new SpecificationReadingCapability.Obligation(SpecificationReadingCapability.Kind.CHECK,
+                                "every widget route is covered by a test"),
+                        new SpecificationReadingCapability.Obligation(SpecificationReadingCapability.Kind.RULE, "Be kind."),
+                        new SpecificationReadingCapability.Obligation(SpecificationReadingCapability.Kind.TESTS_PASS, "the suite passes"))),
+                        List.of(), java.util.Map.of()),
+                new CapabilityResult.Failure<>("NOT_SELECTABLE", "specification-reading is REVOKED", false));
+        FileService files = mock(FileService.class);
+        var generator = new SeedObligationsGenerator(reader, CapabilityRunner.unrecorded(), files);
+
+        generator.ensureFor(SEED);
+        generator.ensureFor(SEED);
+
+        var written = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(files).writeFile(eq(SeedObligationsFile.PATH), written.capture());
+        assertThat(written.getValue().lines().filter(l -> !l.startsWith("#") && !l.isBlank())).containsExactly(
+                "every widget route is covered by a test", "rule: Be kind.", "gate: tests the suite passes");
     }
 
     private static LLMClient answering(String content) {
@@ -115,7 +161,7 @@ class SeedObligationsGeneratorTest {
                 "check: The widget page loads.",
                 "check: Every widget route is covered by a test.\ngate: tests The suite passes.");
 
-        new SeedObligationsGenerator(llm, files).ensureFor(SEED);
+        generator(llm, files).ensureFor(SEED);
 
         verify(llm, org.mockito.Mockito.times(2)).ask(any());
         var written = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -131,7 +177,7 @@ class SeedObligationsGeneratorTest {
         when(files.exists(SeedObligationsFile.PATH)).thenReturn(false);
         LLMClient llm = answeringInTurn("check: The widget page loads.", "check: The widget page loads.");
 
-        new SeedObligationsGenerator(llm, files).ensureFor(SEED);
+        generator(llm, files).ensureFor(SEED);
 
         var written = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(files).writeFile(eq(SeedObligationsFile.PATH), written.capture());

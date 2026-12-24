@@ -20,6 +20,7 @@
 - [ ] `T1-IG` -- the planner's replacements for a stuck gate item are dropped because the gate item's removal is refused
 - [x] `T1-IH` -- a checkpoint's carried context could not be read back (goal lists typed by an interface); rewinds refused for a week
 - [x] `T1-II` -- a goal for an application that does not stay up carries absolute paths, the user name, a timestamp and a process id
+- [x] `T1-IJ` -- what the operator asks for with an import counted as the loop's own addition, so its goal was optional
 - [ ] `T1-IF` -- a subgoal's closure is refused on a runtime defect that touches none of its own criteria; the stuck layer then pauses
 - [x] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
 - [x] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently

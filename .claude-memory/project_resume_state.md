@@ -11,7 +11,20 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
+## 2026-12-24 (Opus 5.6) -- T4-ME AND T1-IF CLOSED, T4-MF STEP 1 DONE -- START HERE
+
+- **Branch `kernel-model`**, code head `0be3732b`, suite 5,202 (32 skipped), nothing pushed. No run live, Neo4j up. The day's steps one by one are in the block below.
+- **Next:** T4-MF step 2, per [T4-MF.md](../docs/architecture/T4-MF.md): the stop decisions, the stagnation breaker and tuning become the adaptive strategy's; the step "stop the run" gets its first user there. Then step 3, the workflow strategy.
+- **How the user wants it:** plain moves without a draft round ([[feedback-plain-moves-need-no-review-round]]); T4-MF step 1 and the rest of T4-ME were done "autonomously, step-by-step".
+- **Found today, not filed (the user has not decided):**
+  - A change that adds one feature can break a finished one and is merged all the same; the start check sees it only afterwards. Seen on a scratch project with an import: the merge of 11:25:25 rewrote `MemberController` beside the import feature, `POST /members` answered 400 instead of 409 for a duplicate, five proposals did not mend it, the run paused (T4-EU). Offered to the user: count over the archive how often that happens before any ticket. Not counted.
+  - The coverage review reads a reply with neither `#COMPLETE` nor a `- ` line as "no gaps" (`BuiltInCoverageReviewer.parseResponse`), though its own rule is that a missing answer never means covered. So since before T4-ME; reached only from the operator's endpoint. Moved unchanged.
+  - A derived-test writing cut off by a restart or a failed model call is not taken up again: `DerivedTests.ensureFor` is called only when a root goal is set or an input is added. Read in the code, not seen in a run. A writing held back by a withdrawn capability does go on.
+  - An import brings its project's open build repairs along as required goals of this one. In the run above it was subsumed at the first good build and held nothing up.
+- **Built-in versions:** a capability's version is the digest of its own class, so a change only in a helper it uses (`PromptSources`, `SubgoalScopePromptBuilder`, `ArtifactLauncher`) keeps the version.
+- `data/autobuilder/` (61 MB, from 2026-12-15) is untracked and was left alone.
+
+## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED
 
 - **Branch `kernel-model`.** Code head `0be3732b`. Suite 5,202 (32 skipped). No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.

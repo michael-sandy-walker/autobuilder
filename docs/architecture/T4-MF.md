@@ -66,7 +66,7 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
   input of a step is built by the coordinator of the capability named, not by the strategy. The engine asks, `CycleSteps`
   carries out. Raising a build repair before a strategy chooses is the host's now. The frozen-state reports are the same.
   Not yet: a step that stops the run (step 2 brings its first user).
-- 2026-12-24: step 2 built. A strategy has two halves: `ExecutionStrategy` inside a cycle, `Continuation` between
+- 2026-12-24: step 2 done (`cf2547e9`). A strategy has two halves: `ExecutionStrategy` inside a cycle, `Continuation` between
   cycles, both chosen by `autobuilder.engine.strategy`. `AdaptiveContinuation` holds the streaks, the stagnation
   breaker's threshold, the retry and give-up answers and the requests for another plan; it reads a `StrategyView` and
   returns a `Stop`, a `Recovery` or signals, which `CycleCoordinator` applies. Two deviations from the target above:
@@ -79,3 +79,4 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
     (`ExecutionStrategy.startCycle`, `StartSignals`). The store itself is read-only configuration other owners read too
     (acceptance floors, escalation thresholds), so it stays where it is.
   - The breaker's state is still a flag on the cycle's context, because planner, deliberation and interpretation read it.
+  - Evidence: Suite 5,204 (32 skipped); the four kernel drivers pass (outputs in `~/.autobuilder/kernel-drivers/2026-12-24_cf2547e9/`); field `2026-12-24_14-06-39` (firestarter v3) GOAL_FULFILLED 23/23, 27 cycles, 28 min, 17 merges. Seen in that run: a retry (1 of 3), one stagnating cycle with both recovery requests reaching the next cycle, one planner answer with nothing new. Not seen, tests only: the breaker coming on, a give-up, a stop.

@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-24 (Opus 5.6) -- T4-ME AND T1-IF CLOSED, T4-MF STEP 1 DONE -- START HERE
+## 2026-12-24 (Opus 5.6, afternoon) -- T4-MF STEP 2 DONE -- START HERE
+
+- **Branch `kernel-model`**, code head `cf2547e9`, nothing pushed. No run live, Neo4j up. Suite 5,204 (32 skipped); the four kernel drivers pass (outputs in `~/.autobuilder/kernel-drivers/2026-12-24_cf2547e9/`); field `2026-12-24_14-06-39` (firestarter v3) GOAL_FULFILLED 23/23, 27 cycles, 28 min, 17 merges.
+- **Done:** `Continuation` / `AdaptiveContinuation` (whether the run goes on, as the strategy judges it); `StopPolicy` keeps the stops of every strategy. Seen in that run: a retry (1 of 3), one stagnating cycle with both recovery requests reaching the next cycle, one planner answer with nothing new. Not seen, tests only: the breaker coming on, a give-up, a stop.
+- **Next:** T4-MF step 3, `WorkflowStrategy` (design: plan if the subgoal has no criteria, evolve, evaluate, merge, N retries, then give up; no signals) with its own `Continuation`; then step 4 and the side-by-side field runs. To look at first: `CycleCoordinator` still consumes signal requests on a change of course, and the start check, interpretation and evaluation issue requests whichever strategy runs.
+- **Not read yet:** the three proposals preflight drafted from the field run.
+- The unfiled findings in the block below still wait for the user.
+- Suite: use `scripts/suite_parts.py <directory>` (parts side by side), never beside a live run.
+
+## 2026-12-24 (Opus 5.6) -- T4-ME AND T1-IF CLOSED, T4-MF STEP 1 DONE
 
 - **Branch `kernel-model`**, code head `0be3732b`, suite 5,202 (32 skipped), nothing pushed. No run live, Neo4j up. The day's steps one by one are in the block below.
 - **Next:** T4-MF step 2, per [T4-MF.md](../docs/architecture/T4-MF.md): the stop decisions, the stagnation breaker and tuning become the adaptive strategy's; the step "stop the run" gets its first user there. Then step 3, the workflow strategy.

@@ -521,3 +521,9 @@ one run of these 69 that kept an import; the order is still so in the code.
   replies: 553, 72 and 383 prompts, results the same. Live: a scratch project's seed read into 30 obligations and the run
   fulfilled; diagnosis 4 of 6 archived questions, as first measured. A new goal's first reading comes before the project
   journal is open, like its first claims, and is not recorded.
+- 2026-12-24: step 3 done. Input comparison on two contracts (`084defec`, suite 5,194): `BuiltInInputComparison` answers ten
+  questions, each a type of request with its own type of answer, `InputComparison` is the host; `BuiltInStillDone` answers the
+  closure's question whether a removed type's work is still done, `StillDoneCheck` is the host. The ten are looks, the
+  closure's is an attempt. Old and new compared with scripted replies: 4,576 prompts, all answers the same. Live: a project
+  brought into a scratch project; the conflict between "no HTTP" and a REST API found, four options offered. That run
+  paused itself on a defect the loop had made in another endpoint. Nineteen capabilities are registered.

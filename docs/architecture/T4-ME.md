@@ -260,6 +260,73 @@ whole, 1 to 10 seconds instead of 7 to 36.
 2. The seven callers on it; a scripted investigator in a test.
 3. The suite and a field run in which evolution asks. Then I3.
 
+## The derived-test contracts (2026-12-24, drafted for the user's review; no code yet)
+
+Where the project's own tests are withheld, `DerivedTests` (1,356 lines) writes tests from the wording of each requirement
+marked `gate: derived-test`, before the code changes. It splits a requirement into claims, writes one test per claim, has a
+throwaway implementation of the change written that never sees the tests, and keeps the tests that pass on it. The kept
+tests are frozen, and closure needs them.
+
+**How it is used** (the run archive): 66 runs, on four cases, the last on 2026-11-26; none in the runs since 2026-12-07,
+because firestarter marks no requirement. In 31 of the 66 the model was asked; 40 took a kept writing over, some both.
+
+| Asked for | Calls | Model time |
+|---|---|---|
+| the claims of a requirement | 385 | 108 min |
+| a test for a claim | 2,733 | 534 min |
+| the same test once more, from the runner's report | 589 | 84 min |
+| a throwaway implementation | 95 | 58 min |
+| a repaired implementation, told the claims missed so far | 152 | 69 min |
+| whether a changed text of a frozen test still checks the claim | 64 | 6 min |
+
+The rewriting saved tests in 11 of the 12 runs that did it. The repaired implementations recovered a test in 2 of 13.
+
+**Three questions, so three contracts** (one per judgement, as decided for the inventory):
+
+1. **Test writing.** Two requests. *Claims:* a requirement, the specification, the project's declarations and existing
+   tests; the answer is the claims, each with where its outcome comes from (stated, or a fact of the runtime) and the
+   words that give it. *A test:* one claim, the same material, the name the test must have and, the second time, the
+   earlier test with the runner's report; the answer is one file, or "unusable" with why.
+2. **Trial implementation.** The specification, the sources and existing tests, optionally the claims missed so far, the
+   earlier change and what the compiler or the runner said; the answer is files, or "unusable". **The request has no place
+   for a derived test**, so an implementation cannot be written towards one.
+3. **Test review.** A claim, the specification and a test's text; the answer is whether the test checks the claim as
+   worded, and why. The code is not in the request.
+
+**What stays with the host:** which requirements are marked; writing a claim stated twice only once; the trees, the builds
+and the runs; which test is accepted and why; the quoted words a test must use; the frozen file, restoring it, a writer's
+proposed text; the kept writings; closure. The builds and runs (`BuildBench`, also used by the cold read) become a class of
+their own. **What moves behind the contracts:** the prompts, fitting files into the window, reading the replies.
+
+A kept writing is found by a digest that holds the prompts today; it will hold the providers' versions instead, so
+another writer never takes over what this one wrote. The eleven kept writings are therefore not found again, and each case
+is written once more (20 to 50 minutes).
+
+### Decisions
+
+- **W1: three contracts, or one for the whole of it.** *Recommended:* three. One contract would let the writer of the tests
+  also write the implementation they are checked on, and that independence is all the check rests on. One contract would be
+  simpler, and leave the check to the provider.
+- **W2: claims and tests as two requests, or a requirement in and its tests out.** *Recommended:* two. The host sees the
+  claims before any test is paid for: in edit-hunks 206 claims were 143 different ones. The price: a provider that does not
+  work claim by claim does not fit.
+- **W3: attempts or looks.** *Recommended:* an attempt for the claims of a requirement, for each implementation and for a
+  review; the single tests are looks. A writing of edit-hunks would otherwise add about 150 attempts to the journal. What
+  became of each test is already kept in `meta/derived-tests.json` and `meta/derived-tests-attempts.ndjson`.
+- **W4: a withdrawn provider.** *Recommended:* the requirements stay open and the run pauses with that reason, as for the
+  verifier and the criteria judge; but only where a marked requirement still needs that provider.
+- **W5: the repaired implementations** (2 of 13 runs helped, 69 minutes). *Recommended:* move them unchanged and decide
+  about them afterwards, on their own numbers. Removing them in the same step would hide what the move changed.
+
+### Steps
+
+1. `BuildBench` on its own, nothing else changed.
+2. The three contracts and their built-ins; prompts, claims and accepted tests compared with today's on the kept writings,
+   with scripted replies.
+3. `DerivedTests` as the host; a scripted writer, implementer and reviewer in a test, one of them withdrawn.
+4. The suite, and a field run on `receiver-questions-withheld` (6 requirements, 40 claims, the smallest case): firestarter
+   would not reach this code.
+
 ## Dependencies
 
 - T4-MF (steps name capabilities) and T4-MC (`AttemptRunner`) for step 4.
@@ -361,3 +428,4 @@ whole, 1 to 10 seconds instead of 7 to 36.
   comparison between two projects; only none at all means one plan. The confidence number is out of the fold's reason and
   its event. Field run `2026-12-23_21-12-48`: GOAL_FULFILLED, 23/23, 10 cycles; the capability is registered, certified and
   promoted in the journal, but no goals were compared. The run also serves as the fulfilled run owed for investigation.
+- 2026-12-24: the derived-test contracts drafted for review (W1-W5).

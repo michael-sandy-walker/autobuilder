@@ -28,7 +28,7 @@ metadata:
 - **Investigation done** (`cbf676cc`, `452d9fc3`; I1-I3 accepted, measured; the user: "it's about file search/parse capabilities", so `investigate.FileSearch` stands alone). Suite 5,177. Field `2026-12-23_19-28-08` halted at 11/23 on T1-IF, no part of today's changes in it; a fulfilled run on this build is owed.
 - **T1-IF built** (`3028bde1`, suite 5,179), open until a run shows the rule acting; fields `2026-12-23_20-15-35` (13 cycles) and `2026-12-23_21-12-48` GOAL_FULFILLED 23/23 without an occasion for it.
 - **Goal equivalence done** (`212cb8fe`, suite 5,181); field `2026-12-23_21-12-48` GOAL_FULFILLED 23/23, 10 cycles, 9.2 min, the fulfilled run owed for investigation too. No goals were compared in it (about one run in thirteen has a consolidation pass).
-- **Next:** T4-ME step 3, derived-test writing: draft its contract in [T4-ME.md](../docs/architecture/T4-ME.md) for the user's review, no code before. T2-FY is filed, not to be fixed immediately.
+- **Next:** the user's answer to W1-W5, the derived-test contracts drafted 2026-12-24 in [T4-ME.md](../docs/architecture/T4-ME.md); no code before. Its field run needs `receiver-questions-withheld`, firestarter does not reach that code. T2-FY is filed, not to be fixed immediately.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

@@ -8,12 +8,14 @@ import com.walpro.autobuilder.capability.api.CriteriaJudgementCapability;
 import com.walpro.autobuilder.capability.api.DiagnosisCapability;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;
 import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability;
+import com.walpro.autobuilder.capability.api.InputComparisonCapability;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
 import com.walpro.autobuilder.capability.api.InvestigationCapability;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
 import com.walpro.autobuilder.capability.api.SpecificationReadingCapability;
+import com.walpro.autobuilder.capability.api.StillDoneCapability;
 import com.walpro.autobuilder.capability.api.TestReviewCapability;
 import com.walpro.autobuilder.capability.api.TestWritingCapability;
 import com.walpro.autobuilder.capability.api.TrialImplementationCapability;
@@ -51,7 +53,8 @@ import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 /**
  * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer, investigator, goal comparison,
  * test writer, trial implementer, test reviewer,
- * criteria grounder, specification reader, diagnostician, coverage reviewer -- in the project journal, beside the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
+ * criteria grounder, specification reader, diagnostician, coverage reviewer,
+ * input comparison, still-done judge -- in the project journal, beside the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
  * as long as this build runs and promoted.
  */
 @Component
@@ -70,10 +73,11 @@ public final class BuiltInCapabilities {
                                TestWritingCapability testWriter, TrialImplementationCapability trialImplementer,
                                TestReviewCapability testReviewer, CriteriaGroundingCapability grounder,
                                SpecificationReadingCapability specificationReader,
-                               DiagnosisCapability diagnostician, CoverageReviewCapability coverageReviewer) {
+                               DiagnosisCapability diagnostician, CoverageReviewCapability coverageReviewer,
+                               InputComparisonCapability inputComparison, StillDoneCapability stillDone) {
         this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier, judge, scopeReviewer,
                 investigator, equivalence, testWriter, trialImplementer, testReviewer, grounder, specificationReader,
-                diagnostician, coverageReviewer));
+                diagnostician, coverageReviewer, inputComparison, stillDone));
     }
 
     BuiltInCapabilities(ProjectKernel project, List<Capability<?, ?>> builtIns) {

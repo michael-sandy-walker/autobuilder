@@ -42,10 +42,10 @@ public final class IntentCheck {
     public record Missing(String path, String missing, String criterion) {
     }
 
-    /** Asks whether what a removed type did is still done ({@link InputComparison#stillDone}). */
+    /** Asks whether what a removed type did is still done ({@link StillDoneCheck#stillDone}). */
     @FunctionalInterface
     public interface Asker {
-        InputComparison.StillDoneVerdict ask(String type, String intent, String original, Map<String, String> code);
+        StillDoneCheck.StillDoneVerdict ask(String type, String intent, String original, Map<String, String> code);
     }
 
     private IntentCheck() {
@@ -74,14 +74,14 @@ public final class IntentCheck {
             }
             String original = originalOf == null ? null : originalOf.apply(path);
             if (original != null && asker != null) {
-                InputComparison.StillDoneVerdict v = asker.ask(type, intent, original, mainCode(tree));
+                StillDoneCheck.StillDoneVerdict v = asker.ask(type, intent, original, mainCode(tree));
                 String where = v.where() == null ? null : v.where().replace("`", "").strip();
-                boolean counts = v.verdict() == InputComparison.StillDone.DONE && where != null
+                boolean counts = v.verdict() == StillDoneCheck.StillDone.DONE && where != null
                         && IntentUse.isMainType(where) && tree.containsKey(where);
                 if (note != null) {
                     note.accept(type + " is gone; asked whether what it did is still done: " + v.verdict()
                             + (where == null ? "" : " in " + where) + (counts ? " -- counted as used"
-                            : v.verdict() == InputComparison.StillDone.DONE ? " -- not counted: no such source file" : "")
+                            : v.verdict() == StillDoneCheck.StillDone.DONE ? " -- not counted: no such source file" : "")
                             + (v.reason().isBlank() ? "" : " (" + v.reason() + ")"));
                 }
                 if (counts) continue;

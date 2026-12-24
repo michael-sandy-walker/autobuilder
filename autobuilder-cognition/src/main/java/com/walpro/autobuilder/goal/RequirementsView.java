@@ -335,7 +335,7 @@ public class RequirementsView implements com.walpro.autobuilder.analysis.GoalRea
                 Set<String> placed = fileService.readFile(dir + "/placed.txt").lines().collect(java.util.stream.Collectors.toSet());
                 out.addAll(com.walpro.autobuilder.goal.IntentCheck.missing(input.content(), named, placed, tree, startClasses,
                         path -> typeAsItWas(dir, path, input.addedAt()),
-                        inputComparison == null ? null : this::stillDoneCached,
+                        stillDoneCheck == null ? null : this::stillDoneCached,
                         line -> log.info("T1-GV: {} ({})", line, input.id())));
             } catch (IOException e) {
                 log.warn("T4-EC: what {} says to use is unreadable ({}) -- not checked", input.id(), e.getMessage());
@@ -347,20 +347,23 @@ public class RequirementsView implements com.walpro.autobuilder.analysis.GoalRea
     /** T1-GV: asks whether what a removed type did is still done; optional, absent in plain unit tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.goal.InputComparison inputComparison;
+    private StillDoneCheck stillDoneCheck;
 
     /** T1-GV: verdicts by question -- closure is checked again and again on a tree that has not changed. */
-    private final Map<String, com.walpro.autobuilder.goal.InputComparison.StillDoneVerdict> stillDoneVerdicts =
+    private final Map<String, StillDoneCheck.StillDoneVerdict> stillDoneVerdicts =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    private com.walpro.autobuilder.goal.InputComparison.StillDoneVerdict stillDoneCached(
+    private StillDoneCheck.StillDoneVerdict stillDoneCached(
             String type, String intent, String original, Map<String, String> code) {
         String key = type + "\n" + java.util.Objects.hashCode(intent) + "\n" + original.hashCode() + "\n" + code.hashCode();
         var cached = stillDoneVerdicts.get(key);
         if (cached != null) return cached;
-        var verdict = inputComparison.stillDone(type, intent, original, code);
+        GoalEntity root = tree.rootGoalEntity();
+        var verdict = stillDoneCheck.stillDone(new com.walpro.autobuilder.port.CapabilityRunner.Scope(
+                tree.cycleContext == null ? "completion-edge" : tree.cycleContext.cycleName(),
+                root == null ? List.of() : List.of(root.getId())), type, intent, original, code);
         // An unreadable answer is asked again next time rather than kept.
-        if (verdict.verdict() != com.walpro.autobuilder.goal.InputComparison.StillDone.UNKNOWN) {
+        if (verdict.verdict() != StillDoneCheck.StillDone.UNKNOWN) {
             stillDoneVerdicts.put(key, verdict);
         }
         return verdict;

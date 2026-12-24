@@ -1,6 +1,10 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.capability.api.Capability;
+import com.walpro.autobuilder.capability.api.InputComparisonCapability;
 import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.port.ChatResponse;
 import org.junit.jupiter.api.Test;
@@ -21,12 +25,16 @@ import static org.mockito.Mockito.when;
 /** T4-EC slice 5: the answers read as the local model really gave them in the offline replay. */
 class InputComparisonTest {
 
+    private static InputComparison comparing(LLMClient llm) {
+        return new InputComparison(new BuiltInInputComparison(llm), CapabilityRunner.unrecorded());
+    }
+
     private static InputComparison answering(String answer) {
         LLMClient llm = mock(LLMClient.class);
         ChatResponse body = mock(ChatResponse.class);
         when(body.getFirstContent()).thenReturn(answer);
         when(llm.ask(any(), any())).thenReturn(ResponseEntity.ok(body));
-        return new InputComparison(llm);
+        return comparing(llm);
     }
 
     private static final InputComparison.Difference D = new InputComparison.Difference("the title limit", "120", "200");
@@ -43,7 +51,7 @@ class InputComparisonTest {
     @Test
     void theListQuestionsAskAtTheirOwnEffort_andTheOthersAtTheRuns() {
         LLMClient llm = mock(LLMClient.class);
-        InputComparison comparison = new InputComparison(llm);
+        InputComparison comparison = comparing(llm);
 
         comparison.typesToUse("kit", "i", List.of("Isbn"));
         comparison.stating(List.of("a line"), D);
@@ -65,10 +73,10 @@ class InputComparisonTest {
 
         LLMClient llm = mock(LLMClient.class);
         org.mockito.ArgumentCaptor<List<Message>> sent = org.mockito.ArgumentCaptor.forClass(List.class);
-        new InputComparison(llm).contradicting(InputComparison.RECEIVING, List.of("a line"), "s", "d");
+        comparing(llm).contradicting(InputComparison.RECEIVING, List.of("a line"), "s", "d");
         verify(llm).ask(sent.capture(), eq("low"));
         assertThat(sent.getValue().get(1).getContent()).startsWith("THE RECEIVING PROJECT'S REQUIREMENTS:");
-        new InputComparison(llm).contradicting(InputComparison.BROUGHT, List.of(), "s", "d");
+        comparing(llm).contradicting(InputComparison.BROUGHT, List.of(), "s", "d");
         verify(llm, times(1)).ask(any(), any());
     }
 
@@ -201,7 +209,7 @@ class InputComparisonTest {
         when(second.getFirstContent()).thenReturn("RECOMMENDED: 2\nWHY: imports need the longer limit.");
         when(llm.ask(any(), any())).thenReturn(ResponseEntity.ok(first), ResponseEntity.ok(second));
 
-        List<InputComparison.Option> options = new InputComparison(llm).options("s", "i", "k", "x", "y", "z");
+        List<InputComparison.Option> options = comparing(llm).options("s", "i", "k", "x", "y", "z");
 
         assertThat(options).extracting(InputComparison.Option::recommended).containsExactly(false, true);
         assertThat(options.get(1).why()).isEqualTo("imports need the longer limit.");
@@ -235,19 +243,39 @@ class InputComparisonTest {
         assertThat(answering("PAIRS: 1-2").screen("s", List.of("only one"))).isEmpty();
     }
 
-    /** T1-GV: a removed type's behaviour -- DONE names a file, GONE names none, an unreadable answer is UNKNOWN. */
+    /** T4-ME: another comparison's answers count as given; one to another question, or a withdrawn one, settles nothing. */
     @Test
-    void stillDoneReadsTheVerdictAndTheFile_andAnUnreadableAnswerIsUnknown() {
-        var done = answering("VERDICT: DONE\nWHERE: app/src/main/java/x/Canvas.java\nREASON: the gradient is drawn in paint.")
-                .stillDone("Frame", "Use it", "class Frame {}", Map.of("app/src/main/java/x/Canvas.java", "class Canvas {}"));
-        assertThat(done.verdict()).isEqualTo(InputComparison.StillDone.DONE);
-        assertThat(done.where()).isEqualTo("app/src/main/java/x/Canvas.java");
-        assertThat(done.reason()).isEqualTo("the gradient is drawn in paint.");
-        var gone = answering("VERDICT: GONE\nWHERE: NONE\nREASON: nothing draws it.").stillDone("Frame", null, "o", Map.of());
-        assertThat(gone.verdict()).isEqualTo(InputComparison.StillDone.GONE);
-        assertThat(gone.where()).isNull();
-        assertThat(answering("It is probably still there.").stillDone("Frame", null, "o", Map.of()).verdict())
-                .isEqualTo(InputComparison.StillDone.UNKNOWN);
-        assertThat(answering("").stillDone("Frame", null, "o", Map.of()).verdict()).isEqualTo(InputComparison.StillDone.UNKNOWN);
+    void anotherComparisonsAnswersCount_andOneThatDoesNotFitSettlesNothing() {
+        var other = mock(InputComparisonCapability.class);
+        when(other.descriptor()).thenReturn(new BuiltInInputComparison(mock(LLMClient.class)).descriptor());
+        when(other.execute(any(), any())).thenAnswer(call -> new CapabilityResult.Success<InputComparisonCapability.Answer>(
+                switch (call.<InputComparisonCapability.Request>getArgument(0)) {
+                    case InputComparisonCapability.Stating q -> new InputComparisonCapability.Lines(List.of(2, 7, 2));
+                    case InputComparisonCapability.PairsToAsk q -> new InputComparisonCapability.Pairs(
+                            List.of(new InputComparisonCapability.Pair(2, 1), new InputComparisonCapability.Pair(1, 9)));
+                    case InputComparisonCapability.TypesToUse q -> new InputComparisonCapability.Names(List.of("Isbn", "Invented"));
+                    default -> new InputComparisonCapability.Decided(true);
+                }, List.of(), Map.of()));
+        var c = new InputComparison(other, CapabilityRunner.unrecorded());
+        assertThat(c.stating(List.of("one", "two"), D)).containsExactly("two");
+        assertThat(c.screen("s", List.of("a", "b"))).extracting(p -> p[0] + "-" + p[1]).containsExactly("1-2");
+        assertThat(c.typesToUse("kit", "i", List.of("Isbn"))).containsExactly("Isbn");
+        assertThat(c.contradicts("s", "i", "c")).isTrue();
+        assertThat(c.differences("s", "a", "b")).as("a yes is no list of differences").isEmpty();
+
+        var withdrawn = new InputComparison(other, new CapabilityRunner() {
+            @Override
+            public <I, O> CapabilityResult<O> run(Capability<I, O> capability, I request, Scope scope,
+                                                  java.util.function.Predicate<O> usable) {
+                throw new AssertionError("an input's questions are no attempts");
+            }
+
+            @Override
+            public java.util.Optional<String> withheld(Capability<?, ?> capability) {
+                return java.util.Optional.of("input-comparison is REVOKED");
+            }
+        });
+        assertThat(withdrawn.contradicts("s", "i", "c")).isFalse();
+        assertThat(withdrawn.screen("s", List.of("a", "b"))).as("could not narrow").isNull();
     }
 }

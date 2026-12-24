@@ -19,10 +19,10 @@ class IntentCheckTest {
     private static final String CANVAS_TEXT = "package com.example.screensaver;\nclass FlowerFieldCanvas { void paint() { } }\n";
     private static final String FRAME_TEXT = "package com.example;\npublic class RainbowFrame { public static void main(String[] a) { } }\n";
 
-    private static IntentCheck.Asker answering(InputComparison.StillDone verdict, String where, AtomicInteger asked) {
+    private static IntentCheck.Asker answering(StillDoneCheck.StillDone verdict, String where, AtomicInteger asked) {
         return (type, intent, original, code) -> {
             asked.incrementAndGet();
-            return new InputComparison.StillDoneVerdict(verdict, where, "reason");
+            return new StillDoneCheck.StillDoneVerdict(verdict, where, "reason");
         };
     }
 
@@ -35,7 +35,7 @@ class IntentCheckTest {
     void aPresentTypeNobodyUses_isMissing_andTheLinesSayWhatIsMissingAndWhatWouldAnswerIt() {
         AtomicInteger asked = new AtomicInteger();
         var missing = check(Map.of(FRAME, FRAME_TEXT, CANVAS, CANVAS_TEXT), Set.of(), FRAME_TEXT,
-                answering(InputComparison.StillDone.DONE, CANVAS, asked), new ArrayList<>());
+                answering(StillDoneCheck.StillDone.DONE, CANVAS, asked), new ArrayList<>());
         assertThat(missing).hasSize(1);
         assertThat(missing.get(0).missing()).isEqualTo("RainbowFrame (" + FRAME + ") is not used by the project's own code");
         assertThat(missing.get(0).criterion()).isEqualTo("The project's own code calls RainbowFrame (" + FRAME + ")");
@@ -53,7 +53,7 @@ class IntentCheckTest {
         AtomicInteger asked = new AtomicInteger();
         List<String> notes = new ArrayList<>();
         assertThat(check(Map.of(CANVAS, CANVAS_TEXT), Set.of(), FRAME_TEXT,
-                answering(InputComparison.StillDone.DONE, "`" + CANVAS + "`", asked), notes)).isEmpty();
+                answering(StillDoneCheck.StillDone.DONE, "`" + CANVAS + "`", asked), notes)).isEmpty();
         assertThat(asked).hasValue(1);
         assertThat(notes).singleElement().asString().contains("counted as used");
     }
@@ -62,10 +62,10 @@ class IntentCheckTest {
     void aRemovedType_isMissing_whenGone_unknown_orDoneInAFileThatIsNotThere() {
         Map<String, String> tree = Map.of(CANVAS, CANVAS_TEXT);
         for (var asker : List.of(
-                answering(InputComparison.StillDone.GONE, null, new AtomicInteger()),
-                answering(InputComparison.StillDone.UNKNOWN, null, new AtomicInteger()),
-                answering(InputComparison.StillDone.DONE, "app/src/main/java/com/example/Invented.java", new AtomicInteger()),
-                answering(InputComparison.StillDone.DONE, null, new AtomicInteger()))) {
+                answering(StillDoneCheck.StillDone.GONE, null, new AtomicInteger()),
+                answering(StillDoneCheck.StillDone.UNKNOWN, null, new AtomicInteger()),
+                answering(StillDoneCheck.StillDone.DONE, "app/src/main/java/com/example/Invented.java", new AtomicInteger()),
+                answering(StillDoneCheck.StillDone.DONE, null, new AtomicInteger()))) {
             var missing = check(tree, Set.of(), FRAME_TEXT, asker, new ArrayList<>());
             assertThat(missing).singleElement().satisfies(m -> {
                 assertThat(m.missing()).isEqualTo("RainbowFrame (" + FRAME + ") is no longer in the project, and what it"
@@ -80,7 +80,7 @@ class IntentCheckTest {
         AtomicInteger asked = new AtomicInteger();
         List<String> notes = new ArrayList<>();
         assertThat(check(Map.of(CANVAS, CANVAS_TEXT), Set.of(), null,
-                answering(InputComparison.StillDone.DONE, CANVAS, asked), notes)).hasSize(1);
+                answering(StillDoneCheck.StillDone.DONE, CANVAS, asked), notes)).hasSize(1);
         assertThat(asked).hasValue(0);
         assertThat(notes).singleElement().asString().contains("not known");
         assertThat(check(new HashMap<>(Map.of(CANVAS, CANVAS_TEXT)), Set.of(), FRAME_TEXT, null, new ArrayList<>())).hasSize(1);

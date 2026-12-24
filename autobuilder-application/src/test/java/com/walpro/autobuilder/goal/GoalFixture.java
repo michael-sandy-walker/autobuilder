@@ -141,8 +141,8 @@ public class GoalFixture {
         requirements.setSpecBehaviourQuery(q);
     }
 
-    public void setInputComparison(InputComparison c) {
-        requirements.setInputComparison(c);
+    public void setStillDoneCheck(StillDoneCheck c) {
+        requirements.setStillDoneCheck(c);
     }
 
     public void setStuckLayer(com.walpro.autobuilder.build.StuckReporter s) {

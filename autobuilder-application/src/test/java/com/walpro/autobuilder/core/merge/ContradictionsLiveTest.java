@@ -52,7 +52,8 @@ class ContradictionsLiveTest {
 
         long t0 = System.currentTimeMillis();
         var pairs = ProjectInputService.pairsOf(events, id -> false, inputId);
-        var result = ProjectInputService.check(inputId, pairs, new InputComparison(llm), spec, new HashMap<>());
+        var result = ProjectInputService.check(inputId, pairs, new InputComparison(
+                new com.walpro.autobuilder.goal.BuiltInInputComparison(llm), com.walpro.autobuilder.port.CapabilityRunner.unrecorded()), spec, new HashMap<>());
         long seconds = (System.currentTimeMillis() - t0) / 1000;
 
         System.out.printf("T4-EY replay: %d pair(s), %d flagged, %d could not be checked, %ds%n",

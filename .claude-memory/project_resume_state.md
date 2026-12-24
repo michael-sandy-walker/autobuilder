@@ -29,8 +29,8 @@ metadata:
 - **T1-IF built** (`3028bde1`, suite 5,179), open until a run shows the rule acting; fields `2026-12-23_20-15-35` (13 cycles) and `2026-12-23_21-12-48` GOAL_FULFILLED 23/23 without an occasion for it.
 - **Goal equivalence done** (`212cb8fe`, suite 5,181); field `2026-12-23_21-12-48` GOAL_FULFILLED 23/23, 10 cycles, 9.2 min, the fulfilled run owed for investigation too. No goals were compared in it (about one run in thirteen has a consolidation pass).
 - **Derived tests done** (`3010e5dc`, suite 5,184; W1-W5 accepted 2026-12-24); field `2026-12-24_01-59-52` GOAL_FULFILLED 16/16, 16 cycles, 47.6 min, 37 of them writing. Run `2026-12-24_01-55-24` measured nothing (the case still held its finished project) and is not in the ledger; that state is in `~/.autobuilder/receiver-questions-withheld-after-2026-12-24_01-55-24`.
-- **Open for the user (W5):** whether the repaired implementations stay; they recovered tests in 3 of 14 runs.
-- **Next:** T4-ME step 3, the rest of the inventory's list, criteria grounding first: its contract drafted for review, no code before. T2-FY is filed, not to be fixed immediately.
+- **W5 decided (the user, 2026-12-24):** the repaired implementations stay.
+- **Next:** the user's answer to R1-R6, the criteria grounding contract drafted 2026-12-24 in [T4-ME.md](../docs/architecture/T4-ME.md); no code before. R1 is a defect found while drafting, not filed yet: a kept import's own criteria are stamped AUTHORED (`ProjectInputService.keep` lands before it records the import as kept). T2-FY is filed, not to be fixed immediately.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

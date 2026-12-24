@@ -317,6 +317,7 @@ is written once more (20 to 50 minutes).
   verifier and the criteria judge; but only where a marked requirement still needs that provider.
 - **W5: the repaired implementations** (2 of 13 runs helped, 69 minutes). *Recommended:* move them unchanged and decide
   about them afterwards, on their own numbers. Removing them in the same step would hide what the move changed.
+  **Decided 2026-12-24 (the user):** they stay.
 
 ### Steps
 
@@ -326,6 +327,72 @@ is written once more (20 to 50 minutes).
 3. `DerivedTests` as the host; a scripted writer, implementer and reviewer in a test, one of them withdrawn.
 4. The suite, and a field run on `receiver-questions-withheld` (6 requirements, 40 claims, the smallest case): firestarter
    would not reach this code.
+
+## The criteria grounding contract (2026-12-24, drafted for the user's review; no code yet)
+
+One question: does the specification state this criterion, or did the loop add it? Asked by `CriteriaGroundingService` when
+a goal gets its criteria, before any work on it. The answer is stored on the goal, per criterion, and is not asked again
+when the goal is divided or narrowed.
+
+**What the answer does.** A criterion the loop added stays visible as guidance, but it blocks no closure, earns no retries
+and is not held against the running application. A goal with only such criteria is optional, unless a check raised it.
+
+**How it is used** (69 archived runs since 2026-12-07; 439 goals with criteria):
+
+| Criteria of | Goals | Criteria | Called added | Who said so |
+|---|---|---|---|---|
+| the planner's goals | 355 | 1,532 | 148 | the model |
+| goals a check raised | 68 | 68 | 68 | the model |
+| goals of an import | 6 | 42 | 42 | the model |
+| build repairs | 10 | 34 | 18 | a rule; the model for the ones quoting the specification |
+
+Every goal was answered for and no reply was unreadable. No text was judged both ways. A call takes about two seconds; most
+are made in the planner's turn and booked under its name, so the inventory's rate (0.09 a cycle) is too low.
+
+Most of the 148 are what the loop should not hold itself to: "Create ConcurrentHashMap.java", "The project compiles without
+errors". Whether each of the 148 is right has not been checked.
+
+**The request:** the specification; the criteria, in order.
+
+**The answer:** one verdict per criterion, in the order asked: *stated* (or directly implied), *added*, or *not judged* with
+why; each with room for a reason and for the part that is not stated. Or "unusable" with why.
+
+**What stays with the host:** what is never asked (build repairs), carrying an answer over to a goal made from another,
+remembering answers for an unchanged specification, and what an answer does. **What moves behind the contract:** the
+prompt and reading the reply.
+
+### Found while reading: an import's own requirements count as added
+
+`ProjectInputService.keep` puts the import's goals into the tree first and records it as kept afterwards. The specification
+holds kept inputs only, so the import's criteria are judged against a specification without it: in run
+`2026-12-08_21-56-29` all 23 criteria of what the operator had asked for, and the 19 of the goals brought along, were
+called added. By today's rules that makes the operator's request optional: the project can close without it. Seen in the
+one run of these 69 that kept an import; the order is still so in the code.
+
+### Decisions
+
+- **R1: the import defect.** *Recommended:* fix it first, as a ticket of its own (T1): the criteria are judged against the
+  specification with that input in it. A test on the recorded shape. Moving first would carry the fault along.
+- **R2: a criterion half stated.** At least four of the 148 name a status the specification states and add a message text it
+  does not ("returns HTTP 404 with body {"message": "book not found"}"). The whole criterion then binds nothing, the stated
+  404 included; the obligations still hold it at the root. *Recommended:* the contract has room for the part not stated,
+  the built-in leaves it empty, and nothing else changes in the move. Using it is a step of its own, measured first.
+- **R3: goals a check raised.** All 68 were called added, 65 of them for the same sentence, which Autobuilder wrote itself
+  ("A class in the application sources declares a 'static void main' method"). *Recommended:* no model for these: the host
+  answers "added", as for build repairs. Not for the criteria check, whose goals quote the specification.
+- **R4: a criterion the reply leaves out.** Not seen in these runs. *Recommended:* as in criteria judgement: asked once more
+  by itself, then not judged, which counts as stated, as today.
+- **R5: an attempt or a look.** *Recommended:* an attempt, because the answer decides what a closure needs. With R3 that
+  is about five a run.
+- **R6: withdrawn in the journal.** *Recommended:* no pause. Everything then counts as stated, as when no answer comes
+  today: the loop holds itself to more, never to less. The log says so.
+
+### Steps
+
+1. R1, with its test.
+2. The contract and the built-in, the prompts compared text for text with today's on the recorded goals.
+3. `CriteriaGroundingService` as the host, with R3 and R4; a scripted judge in a test.
+4. The suite, and a field run on firestarter, which asks in every run.
 
 ## Dependencies
 
@@ -438,3 +505,5 @@ is written once more (20 to 50 minutes).
   40 tests kept, all six requirements answered. Attempts: 11 trial implementations and 5 of the 6 claims; the first claims are
   asked before the project journal is open, left so (one look of a new goal's; a fix would reorder the start).
   For W5: a repaired implementation recovered three tests here, so 3 of 14 runs.
+- 2026-12-24: the user keeps the repaired implementations (W5). The criteria grounding contract drafted for review (R1-R6); found
+  with it: an import's own requirements are judged before it counts as part of the specification.

@@ -13,7 +13,7 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `212cb8fe`. Suite 5,181 (32 skipped). No run live.
+- **Branch `kernel-model`.** Code head `3010e5dc`. Suite 5,184 (32 skipped). No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
@@ -28,7 +28,9 @@ metadata:
 - **Investigation done** (`cbf676cc`, `452d9fc3`; I1-I3 accepted, measured; the user: "it's about file search/parse capabilities", so `investigate.FileSearch` stands alone). Suite 5,177. Field `2026-12-23_19-28-08` halted at 11/23 on T1-IF, no part of today's changes in it; a fulfilled run on this build is owed.
 - **T1-IF built** (`3028bde1`, suite 5,179), open until a run shows the rule acting; fields `2026-12-23_20-15-35` (13 cycles) and `2026-12-23_21-12-48` GOAL_FULFILLED 23/23 without an occasion for it.
 - **Goal equivalence done** (`212cb8fe`, suite 5,181); field `2026-12-23_21-12-48` GOAL_FULFILLED 23/23, 10 cycles, 9.2 min, the fulfilled run owed for investigation too. No goals were compared in it (about one run in thirteen has a consolidation pass).
-- **Next:** the user's answer to W1-W5, the derived-test contracts drafted 2026-12-24 in [T4-ME.md](../docs/architecture/T4-ME.md); no code before. Its field run needs `receiver-questions-withheld`, firestarter does not reach that code. T2-FY is filed, not to be fixed immediately.
+- **Derived tests done** (`3010e5dc`, suite 5,184; W1-W5 accepted 2026-12-24); field `2026-12-24_01-59-52` GOAL_FULFILLED 16/16, 16 cycles, 47.6 min, 37 of them writing. Run `2026-12-24_01-55-24` measured nothing (the case still held its finished project) and is not in the ledger; that state is in `~/.autobuilder/receiver-questions-withheld-after-2026-12-24_01-55-24`.
+- **Open for the user (W5):** whether the repaired implementations stay; they recovered tests in 3 of 14 runs.
+- **Next:** T4-ME step 3, the rest of the inventory's list, criteria grounding first: its contract drafted for review, no code before. T2-FY is filed, not to be fixed immediately.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

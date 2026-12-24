@@ -260,7 +260,7 @@ whole, 1 to 10 seconds instead of 7 to 36.
 2. The seven callers on it; a scripted investigator in a test.
 3. The suite and a field run in which evolution asks. Then I3.
 
-## The derived-test contracts (2026-12-24, drafted for the user's review; no code yet)
+## The derived-test contracts (2026-12-24, W1-W5 accepted by the user, built)
 
 Where the project's own tests are withheld, `DerivedTests` (1,356 lines) writes tests from the wording of each requirement
 marked `gate: derived-test`, before the code changes. It splits a requirement into claims, writes one test per claim, has a
@@ -429,3 +429,12 @@ is written once more (20 to 50 minutes).
   its event. Field run `2026-12-23_21-12-48`: GOAL_FULFILLED, 23/23, 10 cycles; the capability is registered, certified and
   promoted in the journal, but no goals were compared. The run also serves as the fulfilled run owed for investigation.
 - 2026-12-24: the derived-test contracts drafted for review (W1-W5).
+- 2026-12-24: step 3, derived tests, on three contracts (`3010e5dc`, suite 5,184): `BuiltInTestWriter`, `BuiltInTrialImplementer`,
+  `BuiltInTestReviewer`; `DerivedTests` as the host, `BuildBench` apart. Old and new compared on three recorded cases with
+  scripted replies: 897 prompts, every test kept or dropped and every review the same. A failed model call records nothing,
+  as before; a withdrawn writer or implementer pauses the run (`derived-tests-withdrawn`) and the writing goes on once it is
+  allowed. A test placed outside `src/test/` is recorded with its text and the path it named.
+  Field run `2026-12-24_01-59-52` (receiver-questions-withheld): GOAL_FULFILLED, 16/16, 16 cycles; 37 minutes of writing, 37 of
+  40 tests kept, all six requirements answered. Attempts: 11 trial implementations and 5 of the 6 claims; the first claims are
+  asked before the project journal is open, left so (one look of a new goal's; a fix would reorder the start).
+  For W5: a repaired implementation recovered three tests here, so 3 of 14 runs.

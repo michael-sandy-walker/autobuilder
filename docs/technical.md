@@ -426,9 +426,11 @@ body's hash, so an operator's hand edit is kept and reported as theirs. Line mar
 - `gate: derived-test` -- for a target whose specification tests are withheld: when the root goal is set,
   `DerivedTests` (in the background; closure waits meanwhile) splits each such line into atomic claims with the
   source of each expected outcome (stated / a runtime fact, computed in the test / open: no test), writes one test
-  per claim from the wording (the seed, the existing tests, the code's declarations without bodies), and writes three
-  throwaway implementations of the change from the same wording, never seeing the tests (`meta/derived-spikes`). A
-  claim's test is kept only when it passes on at least one of them (measured offline, `scripts/claim_tests/`: no
+  per claim from the wording (the seed, the existing tests, the code's declarations without bodies), and has a
+  throwaway implementation of the change written from the same wording, never seeing the tests (`meta/derived-spikes`).
+  Three capabilities answer: `BuiltInTestWriter`, `BuiltInTrialImplementer` and, for a corrected text, `BuiltInTestReviewer`;
+  `DerivedTests` builds, runs (`BuildBench`) and accepts. A
+  claim's test is kept only when it passes on one (measured offline, `scripts/claim_tests/`: no
   wrong test kept; a reading reviewer and a vote did not separate right from wrong). Kept tests live in
   `meta/derived-tests.json`, are frozen (`ProtectedPaths`), written back before every test run, and a line is
   answered by the test gate at closure only when every claim of it was kept; a writer may propose a corrected text,
@@ -471,7 +473,7 @@ the run's `pausedReason` and in the run end report. The brakes:
 | `planner-output-truncated` | the planner's answer was cut and could not be recovered |
 | `null-subgoal-halt` | no current subgoal can be established |
 | `llm-circuit-breaker` | the model endpoint kept failing (section 12) |
-| `verifier-withdrawn`, `criteria-judge-withdrawn` | someone withdrew that capability in the project journal: nothing can be merged, or no goal closed, until it is allowed again |
+| `verifier-withdrawn`, `criteria-judge-withdrawn`, `derived-tests-withdrawn` | someone withdrew that capability in the project journal: nothing can be merged, or no goal closed, until it is allowed again; the last only while a requirement marked `gate: derived-test` still waits for its tests |
 | `user-pause`, `user-edit` | the operator paused, or changed state by hand |
 
 **Rewind instead of dying** (`RewindPolicy`). At the halt edge, before stopping, a run that is no longer landing

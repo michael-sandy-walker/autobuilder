@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.build.BuildBench;
 import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.TestBench;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,14 +39,14 @@ class BuildBenchLiveTest {
         tests.put("src/test/java/org/labelmaker/label/ContradictedTest.java", head + "class ContradictedTest { @Test void t() { assertEquals(5, Dial.twice(2)); } }\n");
         tests.put("src/test/java/org/labelmaker/label/BrokenTest.java", head + "class BrokenTest { @Test void t() { assertEquals(4, Dial.thrice(2)); } }\n");
 
-        var bench = new DerivedTests.BuildBench(new BuildExecutor(true, "mvn -q -o compile", 300_000, ""), "mvn -o test");
+        var bench = new BuildBench(new BuildExecutor(true, "mvn -q -o compile", 300_000, ""), "mvn -o test");
         var out = bench.outcomes(tree, tests);
         System.out.println("T1GN " + out);
 
-        assertThat(out.get("src/test/java/org/labelmaker/label/HoldsTest.java").kind()).isEqualTo(DerivedTests.Outcome.Kind.PASSED);
-        assertThat(out.get("src/test/java/org/labelmaker/label/ContradictedTest.java").kind()).isEqualTo(DerivedTests.Outcome.Kind.FAILED);
+        assertThat(out.get("src/test/java/org/labelmaker/label/HoldsTest.java").kind()).isEqualTo(TestBench.Outcome.Kind.PASSED);
+        assertThat(out.get("src/test/java/org/labelmaker/label/ContradictedTest.java").kind()).isEqualTo(TestBench.Outcome.Kind.FAILED);
         var broken = out.get("src/test/java/org/labelmaker/label/BrokenTest.java");
-        assertThat(broken.kind()).isEqualTo(DerivedTests.Outcome.Kind.DID_NOT_COMPILE);
+        assertThat(broken.kind()).isEqualTo(TestBench.Outcome.Kind.DID_NOT_COMPILE);
         assertThat(broken.detail()).startsWith("BrokenTest.java").contains("cannot find symbol");
     }
 }

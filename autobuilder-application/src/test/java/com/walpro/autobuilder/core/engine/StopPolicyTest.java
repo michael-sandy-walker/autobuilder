@@ -101,6 +101,21 @@ class StopPolicyTest {
     }
 
     @Test
+    void aWithdrawnTestWriterPausesTheRun_andTheWritingGoesOnOnceItIsAllowedAgain() {
+        var context = CycleContextData.builder().cycleName("c").build();
+        var derived = mock(com.walpro.autobuilder.goal.DerivedTests.class);
+        policy.useDerivedTests(derived);
+        when(derived.withheld()).thenReturn(Optional.of("test-writing is REVOKED in the project journal"));
+        assertThat(policy.checkWithdrawn(context)).contains(new StopPolicy.Halt(StopPolicy.DERIVED_TESTS_WITHDRAWN, false, 1));
+        assertThat(policy.rewindsInsteadOfHalting(StopPolicy.DERIVED_TESTS_WITHDRAWN)).isFalse();
+        org.mockito.Mockito.verify(derived, org.mockito.Mockito.never()).goOn();
+
+        when(derived.withheld()).thenReturn(Optional.empty());
+        assertThat(policy.checkWithdrawn(context)).isEmpty();
+        org.mockito.Mockito.verify(derived).goOn();
+    }
+
+    @Test
     void aRequirementNoKeptTestAnswersHaltsUnlessTheGoalIsAlreadyExhausted() {
         when(progression.unanswerableAtClosure()).thenReturn(Optional.of("GET /x returns 200"));
         assertThat(policy.unanswerableAtClosure(CycleContextData.builder().cycleName("c").build()))

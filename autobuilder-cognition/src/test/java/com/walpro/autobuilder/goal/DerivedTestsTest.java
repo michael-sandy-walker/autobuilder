@@ -4,6 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
+import com.walpro.autobuilder.build.TestBench;
+import com.walpro.autobuilder.capability.api.Capability;
+import com.walpro.autobuilder.capability.api.TestReviewCapability;
+import com.walpro.autobuilder.capability.api.TestWritingCapability;
+import com.walpro.autobuilder.capability.api.TrialImplementationCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.structure.DerivedTestsFile;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,11 +80,11 @@ class DerivedTestsTest {
             List<Message> m = inv.getArgument(0);
             String system = m.get(0).getContent();
             asked.add(m.get(1).getContent());
-            String kind = system.equals(DerivedTests.DECOMPOSE_SYSTEM) ? "claims"
-                    : system.equals(DerivedTests.WRITE_SYSTEM) ? "write"
-                    : system.equals(DerivedTests.REWRITE_SYSTEM) ? "rewrite"
-                    : system.equals(DerivedTests.SPIKE_SYSTEM) ? "spike"
-                    : system.equals(DerivedTests.REPAIR_SYSTEM) ? "repair" : "review";
+            String kind = system.equals(BuiltInTestWriter.DECOMPOSE_SYSTEM) ? "claims"
+                    : system.equals(BuiltInTestWriter.WRITE_SYSTEM) ? "write"
+                    : system.equals(BuiltInTestWriter.REWRITE_SYSTEM) ? "rewrite"
+                    : system.equals(BuiltInTrialImplementer.SPIKE_SYSTEM) ? "spike"
+                    : system.equals(BuiltInTrialImplementer.REPAIR_SYSTEM) ? "repair" : "review";
             Deque<String> q = answers.getOrDefault(kind, new ArrayDeque<>());
             ChatResponse body = mock(ChatResponse.class);
             when(body.getFirstContent()).thenReturn(q.isEmpty() ? "" : q.poll());
@@ -87,7 +94,7 @@ class DerivedTestsTest {
 
     @Test
     void acceptedTestsReachOnlyTheCandidateTreeTheVerifyingGateRestoresInto() throws Exception {
-        var derived = new DerivedTests(llm, files);
+        var derived = builtIn(llm, files);
         String test = TEST_DIR + "/KeptTest.java";
         String accepted = "package org.ink; class KeptTest {}";
         com.walpro.autobuilder.structure.DerivedTestsFile.write(files, List.of(
@@ -125,10 +132,15 @@ class DerivedTestsTest {
 
     private static final String SPIKE = "```java [src/main/java/org/ink/Quill.java]\npackage org.ink;\npublic class Quill {}\n```\n";
 
+    private static DerivedTests builtIn(LLMClient llm, FileService files) {
+        return new DerivedTests(new BuiltInTestWriter(llm), new BuiltInTrialImplementer(llm), new BuiltInTestReviewer(llm),
+                CapabilityRunner.unrecorded(), files);
+    }
+
     private DerivedTests derived() {
-        DerivedTests d = new DerivedTests(llm, files);
+        DerivedTests d = builtIn(llm, files);
         d.usePurpose(seeded(files));
-        d.setBench(new DerivedTests.Bench() {
+        d.setBench(new TestBench() {
             public String compiles(Path tree) {
                 if (compileResults.isEmpty()) return null;
                 String r = compileResults.poll();
@@ -277,9 +289,9 @@ class DerivedTestsTest {
 
     @Test
     void theClaimsAreReadFromAListInTheAnswer() {
-        assertThat(DerivedTests.jsonList("Sure! [{\"claim\": \"a\", \"source\": \"STATED\"}] Hope this helps [x]"))
+        assertThat(BuiltInTestWriter.jsonList("Sure! [{\"claim\": \"a\", \"source\": \"STATED\"}] Hope this helps [x]"))
                 .singleElement().satisfies(m -> assertThat(m).containsEntry("claim", "a"));
-        assertThat(DerivedTests.jsonList("no list here")).isEmpty();
+        assertThat(BuiltInTestWriter.jsonList("no list here")).isEmpty();
     }
 
     /** An edit form's sources write fenced examples inside their own strings; a header starts at column 0. */
@@ -288,7 +300,7 @@ class DerivedTestsTest {
         String answer = "```java [src/main/java/org/ink/A.java]\nclass A {\n  String s = \"\"\"\n"
                 + "      ```java [src/main/java/org/ink/Fake.java]\n      ```\n      \"\"\";\n}\n```\n"
                 + "```java [src/main/java/org/ink/B.java]\nclass B {}\n```\n";
-        Map<String, String> got = DerivedTests.filesOf(answer);
+        Map<String, String> got = BuiltInTrialImplementer.filesOf(answer);
         assertThat(got).containsOnlyKeys("src/main/java/org/ink/A.java", "src/main/java/org/ink/B.java");
         assertThat(got.get("src/main/java/org/ink/A.java")).contains("Fake.java").endsWith("}\n");
     }
@@ -306,10 +318,11 @@ class DerivedTestsTest {
 
     @Test
     void aReviewWithoutAVerdictNeverPasses() {
-        assertThat(DerivedTests.verdict("VERDICT: PASS\nok").pass()).isTrue();
-        assertThat(DerivedTests.verdict("VERDICT: FAIL\nmissing the Map form").reason()).isEqualTo("missing the Map form");
-        assertThat(DerivedTests.verdict("Looks good to me.").pass()).isFalse();
-        assertThat(DerivedTests.verdict(null).pass()).isFalse();
+        assertThat(BuiltInTestReviewer.verdict("VERDICT: PASS\nok")).isEqualTo(new TestReviewCapability.Reviewed(true, "ok"));
+        assertThat(BuiltInTestReviewer.verdict("VERDICT: FAIL\nmissing the Map form"))
+                .isEqualTo(new TestReviewCapability.Reviewed(false, "missing the Map form"));
+        assertThat(BuiltInTestReviewer.verdict("Looks good to me.")).isInstanceOf(TestReviewCapability.Unusable.class);
+        assertThat(BuiltInTestReviewer.verdict(null)).isInstanceOf(TestReviewCapability.Unusable.class);
     }
 
     @Test
@@ -326,22 +339,22 @@ class DerivedTestsTest {
         var tests = new java.util.TreeMap<String, String>(Map.of(
                 "src/test/java/org/ink/QuillTest.java", "package org.ink;\nclass QuillTest {}",
                 "src/test/java/org/well/WellTest.java", "package org.well;\nclass WellTest {}"));
-        assertThat(DerivedTests.located("```java\npackage org.well;\nclass DerivedClaim001Test {}\n```\n",
+        assertThat(BuiltInTestWriter.located("```java\npackage org.well;\nclass DerivedClaim001Test {}\n```\n",
                 "DerivedClaim001Test", tests)).get()
                 .satisfies(f -> assertThat(f.path()).isEqualTo("src/test/java/org/well/DerivedClaim001Test.java"));
         String body = "package org.ink;\nclass DerivedClaim001Test {\n  String a = \"\"\"\n      ```edit [x]\n      ```\n      \"\"\";\n}\n";
-        assertThat(DerivedTests.located("```java [src/test/java/org/ink/DerivedClaim001Test.java]\n" + body + "```\n",
+        assertThat(BuiltInTestWriter.located("```java [src/test/java/org/ink/DerivedClaim001Test.java]\n" + body + "```\n",
                 "DerivedClaim001Test", tests)).get().satisfies(f -> assertThat(f.content()).isEqualTo(body));
-        assertThat(DerivedTests.located("```java\nclass Other {}\n```", "DerivedClaim001Test", tests)).isEmpty();
+        assertThat(BuiltInTestWriter.located("```java\nclass Other {}\n```", "DerivedClaim001Test", tests)).isEmpty();
         // T1-GG: the header's path on a line of its own under the fence is the path, not the test's first line.
-        assertThat(DerivedTests.located("```java\n[src/test/java/org/ink/DerivedClaim001Test.java]\n" + body + "```\n",
+        assertThat(BuiltInTestWriter.located("```java\n[src/test/java/org/ink/DerivedClaim001Test.java]\n" + body + "```\n",
                 "DerivedClaim001Test", tests)).get().satisfies(f -> {
                     assertThat(f.path()).isEqualTo("src/test/java/org/ink/DerivedClaim001Test.java");
                     assertThat(f.content()).isEqualTo(body);
                 });
-        assertThat(DerivedTests.located("```java\n[some note]\n" + body + "```\n", "DerivedClaim001Test", tests)).get()
+        assertThat(BuiltInTestWriter.located("```java\n[some note]\n" + body + "```\n", "DerivedClaim001Test", tests)).get()
                 .satisfies(f -> assertThat(f.content()).as("a bracketed line naming no test is the content's").startsWith("[some note]"));
-        assertThat(DerivedTests.header("DerivedClaim001Test", List.copyOf(tests.keySet())))
+        assertThat(BuiltInTestWriter.header("DerivedClaim001Test", List.copyOf(tests.keySet())))
                 .isEqualTo("```java [src/test/java/org/ink/DerivedClaim001Test.java]");
     }
 
@@ -384,7 +397,7 @@ class DerivedTestsTest {
                 "output/" + TEST_DIR + "/QuillTest.java")) {
             next.writeFile(f, files.readFile(f));
         }
-        DerivedTests again = new DerivedTests(llm, next);
+        DerivedTests again = builtIn(llm, next);
         again.usePurpose(seeded(next));
         again.setCacheDir(cache.toString());
         again.ensureNow(SEED);
@@ -397,7 +410,7 @@ class DerivedTestsTest {
         next.writeFile(DerivedTestsFile.PATH, "[]");
         java.nio.file.Files.delete(base2.resolve(DerivedTestsFile.PATH));
         next.writeFile("output/src/main/java/org/ink/Quill.java", "package org.ink;\npublic class Quill { int other; }\n");
-        DerivedTests changed = new DerivedTests(llm, next);
+        DerivedTests changed = builtIn(llm, next);
         changed.usePurpose(seeded(next));
         changed.setCacheDir(cache.toString());
         changed.ensureNow(SEED);
@@ -583,31 +596,97 @@ class DerivedTestsTest {
         assertThat(ran).isEmpty();
     }
 
+    /**
+     * T4-ME: another writer, implementer and reviewer decide through their contracts alone. The claims, the
+     * implementation and the review are attempts, a single test is not; an implementer is never shown a test written here;
+     * a withdrawn one leaves nothing recorded, and the writing goes on once it is allowed again.
+     */
     @Test
-    void aTestThatDoesNotCompileIsNamedWithTheCompilersOwnLine() {
-        String out = """
-                [INFO] Compiling 3 source files
-                [ERROR] /tmp/t/src/test/java/org/x/RevClaimK7Test.java:[12,9] cannot find symbol
-                [ERROR]   symbol:   class ElementType
-                """;
-        assertThat(DerivedTests.BuildBench.compilerOn(out, "src/test/java/org/x/RevClaimK7Test.java"))
-                .isEqualTo("RevClaimK7Test.java:[12,9] cannot find symbol");
-        assertThat(DerivedTests.BuildBench.compilerOn(out, "src/test/java/org/x/RevClaimK8Test.java"))
-                .isEqualTo("RevClaimK8Test.java does not compile");
-        assertThat(DerivedTests.BuildBench.compilerOn(null, "a/B.java")).isEqualTo("B.java does not compile");
+    void othersInTheirPlaceDecideThroughTheContracts_andAWithdrawnOneHoldsTheWritingBack() throws Exception {
+        var model = new BuiltInTestWriter(llm);
+        var writer = mock(TestWritingCapability.class);
+        var implementer = mock(TrialImplementationCapability.class);
+        var reviewer = mock(TestReviewCapability.class);
+        when(writer.descriptor()).thenReturn(model.descriptor());
+        when(implementer.descriptor()).thenReturn(new BuiltInTrialImplementer(llm).descriptor());
+        when(reviewer.descriptor()).thenReturn(new BuiltInTestReviewer(llm).descriptor());
+        String path = TEST_DIR + "/ByAnotherTest.java", text = "class ByAnotherTest { /* RIGHT occurs 2 times */ }";
+        when(writer.execute(any(), any())).thenAnswer(call -> success(call.getArgument(0) instanceof TestWritingCapability.Claims
+                ? new TestWritingCapability.Found(List.of(new TestWritingCapability.Claim("refused",
+                TestWritingCapability.Source.STATED, "refused"))) : new TestWritingCapability.Written(path, text)));
+        var implementations = new ArrayList<TrialImplementationCapability.Request>();
+        when(implementer.execute(any(), any())).thenAnswer(call -> {
+            implementations.add(call.getArgument(0));
+            return success(new TrialImplementationCapability.Change(Map.of("src/main/java/org/ink/Quill.java",
+                    "package org.ink;\npublic class Quill {}\n"), "mine"));
+        });
+        when(reviewer.execute(any(), any())).thenAnswer(call -> success(new TestReviewCapability.Reviewed(true, "")));
+        var attempts = new ArrayList<String>();
+        var withdrawn = new java.util.HashSet<Object>(List.of(implementer));
+        var derived = new DerivedTests(writer, implementer, reviewer, new CapabilityRunner() {
+            @Override
+            public <I, O> CapabilityResult<O> run(Capability<I, O> capability, I request, Scope scope,
+                                                  java.util.function.Predicate<O> usable) {
+                attempts.add(request.getClass().getName().replaceAll(".*[.]", ""));
+                return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
+            }
+
+            @Override
+            public java.util.Optional<String> withheld(Capability<?, ?> capability) {
+                return withdrawn.contains(capability) ? java.util.Optional.of("it is REVOKED") : java.util.Optional.empty();
+            }
+        }, files);
+        derived.usePurpose(seeded(files));
+        passesWhenContains.put("RIGHT", true);
+        derived.setBench(derived().bench());
+
+        assertThat(derived.withheld()).contains("it is REVOKED");
+        derived.ensureNow(SEED);
+        assertThat(DerivedTestsFile.read(files)).as("nothing recorded, so it can be written again").isEmpty();
+        assertThat(derived.pending()).as("closure waits for it").isTrue();
+        derived.goOn();
+        assertThat(implementations).as("still withdrawn").isEmpty();
+
+        attempts.clear();
+        withdrawn.clear();
+        derived.goOn();
+        for (int i = 0; i < 200 && derived.pending(); i++) Thread.sleep(20);
+
+        assertThat(DerivedTestsFile.read(files)).singleElement().satisfies(e -> {
+            assertThat(e.accepted()).isTrue();
+            assertThat(e.path()).isEqualTo(path);
+        });
+        assertThat(derived.withheld()).isEmpty();
+        assertThat(implementations).singleElement().satisfies(r -> {
+            assertThat(r.missed()).isEmpty();
+            assertThat(r.tests()).containsOnlyKeys(TEST_DIR + "/QuillTest.java");
+        });
+        assertThat(derived.contest("evolution", path, text.replace("RIGHT", "RIGHT, shorter"))).isTrue();
+        assertThat(attempts).containsExactly("TestWritingCapability$Claims", "TrialImplementationCapability$Request",
+                "TestReviewCapability$Request");
+        withdrawn.add(implementer);
+        assertThat(derived.withheld()).as("no marked requirement needs it any more").isEmpty();
     }
 
+    private static <T> CapabilityResult<T> success(T answer) {
+        return new CapabilityResult.Success<>(answer, List.of(), Map.of());
+    }
+
+    /** A model that cannot be reached says nothing about a test: nothing is recorded as refused. */
     @Test
-    void aBenchThatOnlyKnowsPassOrNotAnswersOutcomesFromIt() {
-        DerivedTests.Bench yesNo = new DerivedTests.Bench() {
-            public String compiles(java.nio.file.Path tree) { return null; }
-            public java.util.Map<String, Boolean> run(java.nio.file.Path tree, java.util.Map<String, String> tests) {
-                return java.util.Map.of("a", true, "b", false);
-            }
-        };
-        var o = yesNo.outcomes(null, java.util.Map.of());
-        assertThat(o.get("a")).isEqualTo(DerivedTests.Outcome.PASSED);
-        assertThat(o.get("b")).isEqualTo(DerivedTests.Outcome.FAILED);
+    void aFailedModelCallEndsTheWritingWithNothingRecorded() throws Exception {
+        answer("claims", "[{\"claim\": \"refused\", \"source\": \"STATED\", \"words\": \"refused\"}]");
+        LLMClient gone = mock(LLMClient.class);
+        when(gone.ask(any())).thenThrow(new IllegalStateException("connection refused"));
+        var derived = new DerivedTests(new BuiltInTestWriter(llm), new BuiltInTrialImplementer(gone),
+                new BuiltInTestReviewer(llm), CapabilityRunner.unrecorded(), files);
+        derived.usePurpose(seeded(files));
+        derived.setBench(derived().bench());
+
+        derived.ensureNow(SEED);
+
+        assertThat(DerivedTestsFile.read(files)).isEmpty();
+        assertThat(derived.pending()).isFalse();
     }
 
     /** The accepted text of a written test as the writer recorded it; the tree gets it only through a staged restoration. */

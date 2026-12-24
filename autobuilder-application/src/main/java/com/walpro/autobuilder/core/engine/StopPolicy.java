@@ -36,6 +36,7 @@ public class StopPolicy {
     /** The pause reasons while the project journal lets nobody verify a tree, or judge criteria (T4-ME). */
     public static final String VERIFIER_WITHDRAWN = "verifier-withdrawn";
     public static final String CRITERIA_JUDGE_WITHDRAWN = "criteria-judge-withdrawn";
+    public static final String DERIVED_TESTS_WITHDRAWN = "derived-tests-withdrawn";
 
     /** T1-FL: the pause reason reserved for breaker-caused pauses; only these resume when its cooldown ends. */
     public static final String LLM_BREAKER_PAUSE_REASON = "llm-circuit-breaker";
@@ -92,6 +93,14 @@ public class StopPolicy {
         this.compiler = compiler;
         this.criteria = criteria;
     }
+
+    /** The tests written from the requirements' wording; absent when they are switched off. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void useDerivedTests(com.walpro.autobuilder.goal.DerivedTests derivedTests) {
+        this.derivedTests = derivedTests;
+    }
+
+    private com.walpro.autobuilder.goal.DerivedTests derivedTests;
 
     /**
      * A decision to stop the run: the reason it pauses with, whether the goal counts as exhausted, and the streak that
@@ -177,8 +186,9 @@ public class StopPolicy {
     }
 
     /**
-     * T4-ME: someone withdrew the verifier or the criteria judge in the project journal. Without the one no change can
-     * be merged, without the other no goal closed, until it is allowed again; so the run pauses at once and says why,
+     * T4-ME: someone withdrew the verifier, the criteria judge or, while a marked requirement still waits for its tests,
+     * one that writes them in the project journal. Without the first no change can be merged, without the others no goal
+     * closed, until it is allowed again; so the run pauses at once and says why,
      * instead of trying again every cycle. The goal is not exhausted: once allowed, the run goes on where it stood. Not when the cycle
      * already pauses or exhausts the goal for another reason.
      */
@@ -191,9 +201,19 @@ public class StopPolicy {
             return Optional.of(new Halt(VERIFIER_WITHDRAWN, false, 1));
         }
         withheld = criteria.withheld();
-        if (withheld.isEmpty()) return Optional.empty();
-        log.error("T4-ME: no criterion can be judged: {}. No goal can be closed. Pausing for review.", withheld.get());
-        return Optional.of(new Halt(CRITERIA_JUDGE_WITHDRAWN, false, 1));
+        if (withheld.isPresent()) {
+            log.error("T4-ME: no criterion can be judged: {}. No goal can be closed. Pausing for review.", withheld.get());
+            return Optional.of(new Halt(CRITERIA_JUDGE_WITHDRAWN, false, 1));
+        }
+        if (derivedTests == null) return Optional.empty();
+        withheld = derivedTests.withheld();
+        if (withheld.isEmpty()) {
+            derivedTests.goOn();
+            return Optional.empty();
+        }
+        log.error("T4-ME: a requirement's tests cannot be written: {}. The goal cannot be closed without them. Pausing for"
+                + " review.", withheld.get());
+        return Optional.of(new Halt(DERIVED_TESTS_WITHDRAWN, false, 1));
     }
 
     /**
@@ -374,8 +394,8 @@ public class StopPolicy {
      * T1-GP: the halts a rewind may answer -- the loop's own judgement that the path it is on is bad. Every other
      * pause is left alone: a person asked the loop to stop ({@code user-pause}, {@code user-edit}), the loop asked a
      * person ({@code diagnosis-request-unresolved}, T4-EU; {@code requirement-no-test-answers}, T6-U, where a different
-     * path meets the same frozen tests; {@code verifier-withdrawn} and
-     * {@code criteria-judge-withdrawn}, T4-ME), or it waits for the model endpoint ({@code llm-circuit-breaker}).
+     * path meets the same frozen tests; {@code verifier-withdrawn},
+     * {@code criteria-judge-withdrawn} and {@code derived-tests-withdrawn}, T4-ME), or it waits for the model endpoint ({@code llm-circuit-breaker}).
      *
      * <p>An allow-list, not a deny-list, because the deny-list failed the dangerous way: T4-EU's reason was minted in
      * another class and never added, so its escalations were rewound three times of four ({@code data/gradient},

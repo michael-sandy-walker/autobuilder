@@ -13,7 +13,8 @@ import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Call;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Observation;
-import com.walpro.autobuilder.goal.DerivedTests;
+import com.walpro.autobuilder.build.BuildBench;
+import com.walpro.autobuilder.build.TestBench;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -45,7 +46,7 @@ public class LibraryStyleAdapter implements EntryAdapter {
     private static final String MAIN = "src/main/java/";
     static final String CLASS_PREFIX = "RevClaim";
 
-    private final DerivedTests.BuildBench bench;
+    private final BuildBench bench;
     private final String marker;
     private final String template;
     private final String assertions;
@@ -77,7 +78,7 @@ public class LibraryStyleAdapter implements EntryAdapter {
                                @Value("${autobuilder.build.test-gate.command:mvn test}") String testCommand,
                                // What the build file must declare for the claim template to run.
                                @Value("${autobuilder.reverse-engineering.library.marker:junit-jupiter}") String marker) {
-        this.bench = new DerivedTests.BuildBench(buildExecutor, testCommand);
+        this.bench = new BuildBench(buildExecutor, testCommand);
         this.marker = marker;
         this.template = TEMPLATE;
         this.assertions = ASSERTIONS;
@@ -143,9 +144,9 @@ public class LibraryStyleAdapter implements EntryAdapter {
                 tests.put(path, source(pkg, imports, cls, k.test()));
                 pathOf.put(k.id(), path);
             }
-            Map<String, DerivedTests.Outcome> ended = bench.outcomes(tree, tests);
+            Map<String, TestBench.Outcome> ended = bench.outcomes(tree, tests);
             for (Claim k : claims) {
-                DerivedTests.Outcome o = ended.getOrDefault(pathOf.get(k.id()), DerivedTests.Outcome.NOT_RUN);
+                TestBench.Outcome o = ended.getOrDefault(pathOf.get(k.id()), TestBench.Outcome.NOT_RUN);
                 List<Call> answered = calls == null ? null : CallRecorder.read(calls, fileStem(pathOf.get(k.id())));
                 List<Call> record = answered == null || answered.isEmpty() ? null : answered;
                 // T1-GN: a test that never ran against the code says nothing about it -- no status, and why.

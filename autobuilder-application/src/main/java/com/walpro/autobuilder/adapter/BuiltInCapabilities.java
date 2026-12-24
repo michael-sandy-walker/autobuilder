@@ -10,6 +10,9 @@ import com.walpro.autobuilder.capability.api.InvestigationCapability;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
+import com.walpro.autobuilder.capability.api.TestReviewCapability;
+import com.walpro.autobuilder.capability.api.TestWritingCapability;
+import com.walpro.autobuilder.capability.api.TrialImplementationCapability;
 import com.walpro.autobuilder.capability.api.VerificationCapability;
 import com.walpro.autobuilder.kernel.domain.authority.Actor;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
@@ -42,8 +45,8 @@ import java.util.Set;
 import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 /**
- * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer, investigator, goal comparison -- in the project journal, beside
- * the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
+ * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer, investigator, goal comparison,
+ * test writer, trial implementer, test reviewer -- in the project journal, beside the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
  * as long as this build runs and promoted.
  */
 @Component
@@ -58,9 +61,11 @@ public final class BuiltInCapabilities {
                                EvaluationCapability evaluator, MergeCapability merger,
                                InterpretationCapability interpreter, VerificationCapability verifier,
                                CriteriaJudgementCapability judge, ScopeReviewCapability scopeReviewer,
-                               InvestigationCapability investigator, GoalEquivalenceCapability equivalence) {
+                               InvestigationCapability investigator, GoalEquivalenceCapability equivalence,
+                               TestWritingCapability testWriter, TrialImplementationCapability trialImplementer,
+                               TestReviewCapability testReviewer) {
         this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier, judge, scopeReviewer,
-                investigator, equivalence));
+                investigator, equivalence, testWriter, trialImplementer, testReviewer));
     }
 
     BuiltInCapabilities(ProjectKernel project, List<Capability<?, ?>> builtIns) {

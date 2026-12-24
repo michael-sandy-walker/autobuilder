@@ -24,7 +24,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urlli
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from source_roots import java_file, application_yml
-DT = java_file('com/walpro/autobuilder/goal/DerivedTests.java')
+DT = java_file('com/walpro/autobuilder/goal/BuiltInTestReviewer.java')
 
 COMPLETENESS = re.compile(r'\.(containsExactly|containsExactlyInAnyOrder|containsOnly|hasSize)\s*\(')
 
@@ -82,7 +82,7 @@ def ask(system, user):
 
 
 def original_review():
-    """The REVIEW_SYSTEM text block of DerivedTests.java, as Java reads it: a trailing backslash joins lines."""
+    """The REVIEW_SYSTEM text block of BuiltInTestReviewer.java, as Java reads it: a trailing backslash joins lines."""
     src = open(DT).read()
     block = src.split('REVIEW_SYSTEM = """', 1)[1].split('""";', 1)[0]
     lines = block.split('\n')[1:]

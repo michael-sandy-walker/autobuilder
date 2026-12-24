@@ -38,8 +38,7 @@ class TerminalAgentLiveModelTest {
         Method init = LLMClient.class.getDeclaredMethod("init");
         init.setAccessible(true);
         init.invoke(llm);
-        TerminalAgent agent = new TerminalAgent();
-        ReflectionTestUtils.setField(agent, "llmClient", llm);
+        TerminalAgent agent = new TerminalAgent(new BuiltInDiagnostician(llm), com.walpro.autobuilder.port.CapabilityRunner.unrecorded());
 
         int answered = 0;
         List<Path> questions;
@@ -50,7 +49,7 @@ class TerminalAgentLiveModelTest {
             JsonNode meta = new ObjectMapper().readTree(q.resolve("question.json").toFile());
             StuckDiagnosis.Asked asked = agent.ask(meta.get("signature").asText(),
                     List.of("compiler=" + Files.readString(q.resolve("COMPILER_OUTPUT.txt"))),
-                    TerminalAgentTest.files(q.resolve("tree")), TerminalAgentTest.files(q.resolve("candidate")), "live");
+                    TerminalAgentTest.files(q.resolve("tree")), TerminalAgentTest.files(q.resolve("candidate")), new com.walpro.autobuilder.port.CapabilityRunner.Scope("live", List.of()));
             boolean ok = asked.answered() && Pattern.compile(meta.get("truth_regex").asText()).matcher(asked.answer()).find();
             answered += ok ? 1 : 0;
             System.out.println("T4-DZ live | " + q.getFileName() + " | " + (ok ? "ANSWERED" : "not answered") + " | asked: " + asked.question());

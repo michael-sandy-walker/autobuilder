@@ -2,6 +2,9 @@ package com.walpro.autobuilder.core.stuck;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.capability.api.DiagnosisCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.run.build.BuildOutcome;
@@ -36,6 +39,8 @@ class TerminalAgentTest {
 
     private static final Path Q1 = Path.of("src/test/resources/t4dz/q1-indexOf-on-map");
 
+    private static final CapabilityRunner.Scope SCOPE = new CapabilityRunner.Scope("c1", List.of("sg"));
+
     @TempDir
     Path root;
 
@@ -61,8 +66,7 @@ class TerminalAgentTest {
     }
 
     private TerminalAgent agent(LLMClient llm, TerminalAgentRecorder recorder) {
-        TerminalAgent a = new TerminalAgent();
-        ReflectionTestUtils.setField(a, "llmClient", llm);
+        TerminalAgent a = new TerminalAgent(new BuiltInDiagnostician(llm), CapabilityRunner.unrecorded());
         ReflectionTestUtils.setField(a, "recorder", recorder);
         return a;
     }
@@ -101,7 +105,7 @@ class TerminalAgentTest {
 
         StuckDiagnosis.Asked asked = agent(llm, recorder).ask("the build fails: x",
                 List.of("compiler=" + Files.readString(Q1.resolve("COMPILER_OUTPUT.txt"))),
-                files(Q1.resolve("tree")), files(Q1.resolve("candidate")), "c1");
+                files(Q1.resolve("tree")), files(Q1.resolve("candidate")), SCOPE);
 
         assertThat(asked.answered()).isTrue();
         assertThat(asked.question()).isEqualTo("What type is active?");
@@ -114,11 +118,31 @@ class TerminalAgentTest {
         assertThat(ex.getValue().wroteToCopy()).isFalse();
     }
 
+    /** T4-ME: another's commands are run under the same boundary and count; one that is withdrawn is no answer. */
+    @Test
+    void anothersCommandsAreRunUnderTheSameBoundary_andAWithdrawnOneIsNoAnswer() throws Exception {
+        var other = mock(DiagnosisCapability.class);
+        when(other.descriptor()).thenReturn(new BuiltInDiagnostician(mock(LLMClient.class)).descriptor());
+        when(other.execute(any(), any())).thenReturn(new CapabilityResult.Success<>(new DiagnosisCapability.Proposed("What is there?",
+                List.of(List.of("rm", "-rf", "."), List.of("cat", "a.txt"), List.of("ls"), List.of("wc", "a.txt")), "mine"),
+                List.of(), Map.of()), new CapabilityResult.Failure<>("NOT_SELECTABLE", "diagnosis is REVOKED", false));
+        TerminalAgentRecorder recorder = mock(TerminalAgentRecorder.class);
+        TerminalAgent agent = new TerminalAgent(other, CapabilityRunner.unrecorded());
+        ReflectionTestUtils.setField(agent, "recorder", recorder);
+
+        assertThat(agent.ask("it fails", List.of(), Map.of("a.txt", "seen"), Map.of(), SCOPE).answer()).contains("$ cat a.txt", "seen");
+        ArgumentCaptor<TerminalAgent.Exchange> ex = ArgumentCaptor.forClass(TerminalAgent.Exchange.class);
+        verify(recorder).record(eq("c1"), ex.capture());
+        assertThat(ex.getValue().commands()).as("three at most").hasSize(3);
+        assertThat(ex.getValue().commands().get(0).refused()).startsWith("not allowed: rm");
+        assertThat(agent.ask("it fails", List.of(), Map.of("a.txt", "seen"), Map.of(), SCOPE).answered()).isFalse();
+    }
+
     @Test
     void aReplyWithNothingRunnableIsNoAnswer() throws Exception {
         TerminalAgentRecorder recorder = mock(TerminalAgentRecorder.class);
         StuckDiagnosis.Asked asked = agent(modelReplying("I think you should import java.util.List."), recorder)
-                .ask("the build fails: x", List.of(), files(Q1.resolve("tree")), Map.of(), "c1");
+                .ask("the build fails: x", List.of(), files(Q1.resolve("tree")), Map.of(), SCOPE);
         assertThat(asked.answered()).isFalse();
     }
 

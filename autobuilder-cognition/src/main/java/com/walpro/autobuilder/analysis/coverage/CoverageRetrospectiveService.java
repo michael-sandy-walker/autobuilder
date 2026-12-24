@@ -1,17 +1,13 @@
 package com.walpro.autobuilder.analysis.coverage;
 
-import com.walpro.autobuilder.port.ModelPort;
-
-import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.port.Message;
+import com.walpro.autobuilder.capability.api.CoverageReviewCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,22 +23,22 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class CoverageRetrospectiveService {
 
-    /** Cap on how many terminal goals are sent to the LLM to avoid token overflow. */
-    private static final int MAX_PROMPT_GOALS = 25;
+    private final CoverageReviewCapability reviewer;
+    private final CapabilityRunner runner;
 
-    private static final String SYSTEM_PROMPT = """
-            You are a software project coverage analyst.
-            Your task is to identify requirements from a root goal that were never addressed by the attempted work items.
-            Be concise and focus only on functionally significant gaps — do not invent new features beyond what the root goal states.
-            """;
-
-    private final ModelPort llmClient;
+    public CoverageRetrospectiveService(CoverageReviewCapability reviewer, CapabilityRunner runner) {
+        if (!reviewer.descriptor().contracts().contains(CoverageReviewCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Coverage reviewer " + reviewer.descriptor().reference()
+                    + " does not answer the coverage review contract " + CoverageReviewCapability.CONTRACT);
+        }
+        this.reviewer = reviewer;
+        this.runner = runner;
+    }
 
     /**
-     * Calls the LLM to identify features in {@code rootDescription} that are not covered
+     * Asks for the features in {@code rootDescription} that are not covered
      * by any of the terminal goals in {@code allGoals}.
      *
      * @param rootDescription the original root goal specification
@@ -71,100 +67,28 @@ public class CoverageRetrospectiveService {
             return Optional.of(List.of());
         }
 
-        List<? extends GoalView> terminals = allGoals.stream()
+        List<CoverageReviewCapability.Attempted> attempted = allGoals.stream()
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED || g.getStatus() == GoalStatus.GIVEN_UP)
-                .limit(MAX_PROMPT_GOALS)
+                .map(g -> new CoverageReviewCapability.Attempted(g.getDescription(), g.getStatus() == GoalStatus.COMPLETED))
                 .toList();
 
-        if (terminals.isEmpty()) {
+        if (attempted.isEmpty()) {
             log.info("no terminal goals found — skipping retrospective (nothing was attempted)");
             return Optional.of(List.of());
         }
 
-        String userPrompt = buildPrompt(rootDescription, terminals);
-
-        try {
-            List<Message> messages = List.of(
-                    new Message("system", SYSTEM_PROMPT),
-                    new Message("user", userPrompt)
-            );
-
-            ResponseEntity<ChatResponse> response;
-
-            try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("coverage-review")) {
-
-                response = llmClient.ask(messages);
-
-            }
-            if (response.getBody() == null || response.getBody().getFirstContent() == null) {
-                log.warn("LLM returned empty response — NO coverage result (caller decides: completion defers, give-up proceeds)");
-                return Optional.empty();
-            }
-
-            return Optional.of(parseResponse(response.getBody().getFirstContent()));
-
-        } catch (Exception e) {
-            log.warn("LLM call failed ({}). NO coverage result — caller decides (completion defers, give-up proceeds).", e.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    private String buildPrompt(String rootDescription, List<? extends GoalView> terminals) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Root goal (the full feature set to implement):\n");
-        sb.append(rootDescription).append("\n\n");
-        sb.append("Work items attempted (completed or given up):\n");
-        for (int i = 0; i < terminals.size(); i++) {
-            GoalView g = terminals.get(i);
-            String status = g.getStatus() == GoalStatus.COMPLETED ? "COMPLETED" : "GIVEN_UP";
-            sb.append(i + 1).append(". [").append(status).append("] ").append(g.getDescription()).append("\n");
-        }
-        sb.append("""
-
-                Identify any significant features from the root goal that are NOT meaningfully covered by any of the attempted work items.
-                Consider paraphrasing and partial coverage when assessing — do not report a feature as missing if a closely related work item addressed it.
-                Do NOT propose work items that paraphrase or restate any GIVEN_UP entry above. If all significant features have already been attempted, respond with #COMPLETE.
-
-                If all requirements from the root goal appear to be covered, respond with exactly:
-                #COMPLETE
-
-                Otherwise, list ONLY the missing requirements, one per line, prefixed with "- ":
-                - <missing requirement 1>
-                - <missing requirement 2>
-                """);
-        return sb.toString();
-    }
-
-    /**
-     * Parses the LLM response into a list of missing feature strings.
-     * Returns empty list if response contains {@code #COMPLETE} or no {@code "- "} lines.
-     */
-    List<String> parseResponse(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
-        String trimmed = raw.trim();
-
-        if (trimmed.contains("#COMPLETE")) {
-            log.info("LLM confirmed full coverage (#COMPLETE)");
-            return List.of();
-        }
-
-        List<String> missing = new ArrayList<>();
-        for (String line : trimmed.split("\n")) {
-            String stripped = line.strip();
-            if (stripped.startsWith("- ")) {
-                String feature = stripped.substring(2).strip();
-                if (!feature.isBlank()) {
-                    missing.add(feature);
-                }
+        var scope = new CapabilityRunner.Scope("coverage-review",
+                allGoals.stream().filter(g -> g.getParentId() == null).map(GoalView::getId).toList());
+        var request = new CoverageReviewCapability.Request(rootDescription, attempted, scope.cycle());
+        String why;
+        switch (runner.run(reviewer, request, scope, answer -> answer instanceof CoverageReviewCapability.Reviewed)) {
+            case CapabilityResult.Failure<CoverageReviewCapability.Answer> failure -> why = failure.explanation();
+            case CapabilityResult.Success<CoverageReviewCapability.Answer> success -> {
+                if (success.output() instanceof CoverageReviewCapability.Reviewed reviewed) return Optional.of(reviewed.missing());
+                why = ((CoverageReviewCapability.Unusable) success.output()).reason();
             }
         }
-
-        if (missing.isEmpty()) {
-            log.info("LLM response contained no '- ' prefixed lines — treating as no gaps");
-        } else {
-            log.info("LLM identified {} missing feature(s)", missing.size());
-        }
-
-        return missing;
+        log.warn("NO coverage result ({}) — caller decides (completion defers, give-up proceeds).", why);
+        return Optional.empty();
     }
 }

@@ -300,7 +300,8 @@ public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
         StuckDiagnosis.Observer observer = terminalAgent == null || !terminalAgent.available() ? null
                 : (signature, evidence) -> {
                     if (terminalAgentRecorder != null) terminalAgentRecorder.attribute(context);
-                    return terminalAgent.ask(signature, evidence, live, lastChange.getOrDefault(signature, Map.of()), cycle);
+                    return terminalAgent.ask(signature, evidence, live, lastChange.getOrDefault(signature, Map.of()),
+                            com.walpro.autobuilder.port.CapabilityRunner.Scope.of(context));
                 };
         StuckQuestions.TypeAuthority types = projectTypeAuthority == null || context == null || context.outputPath() == null
                 ? StuckQuestions.TypeAuthority.platform()

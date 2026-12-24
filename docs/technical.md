@@ -180,7 +180,7 @@ Smaller model roles, each a single question with a structured answer:
   of "duplicate" every consumer uses;
 - **build-error classification** (`BuildErrorClassifierAgent`) -- a build failure's category and the missing
   artifact or symbol, with the pattern matcher `BuildErrorClassifier` as its fallback;
-- **the terminal agent** (`TerminalAgent`) -- read-only commands in a copy of the tree (section 11);
+- **the terminal agent** (`TerminalAgent` over `BuiltInDiagnostician`, which names the commands) -- read-only commands in a copy of the tree (section 11);
 - **the log investigator** (`LogInvestigator`, through `LogConsultation`) -- answers a question an agent asked
   about its own run. It never sees a source whole: it probes one step at a time and sees each result before the
   next -- `search`, `read` and `count` over the run's logs, and `files`, `find` and `open` over the project's files

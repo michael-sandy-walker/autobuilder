@@ -170,7 +170,7 @@ proposal was made.
 2. The contract and the built-in, its prompts compared text for text with today's.
 3. The guard as the host; a scripted reviewer in a test; the suite and a field run.
 
-## The goal equivalence contract (2026-12-23, G1-G4 accepted by the user; to be built after investigation)
+## The goal equivalence contract (2026-12-23, G1-G4 accepted by the user, built)
 
 One question: which of these work items, if any, is this one? Asked in two places with two prompts: `GoalAdoptionService`
 within a project's plan, and `InputComparison.sameGoal` when another project's goals are brought in.
@@ -279,7 +279,7 @@ because firestarter marks no requirement. In 31 of the 66 the model was asked; 4
 | a repaired implementation, told the claims missed so far | 152 | 69 min |
 | whether a changed text of a frozen test still checks the claim | 64 | 6 min |
 
-The rewriting saved tests in 11 of the 12 runs that did it. The repaired implementations recovered a test in 2 of 13.
+The rewriting saved at least one test in each of the 10 runs that did it. The repaired implementations recovered a test in 2 of 13.
 
 **Three questions, so three contracts** (one per judgement, as decided for the inventory):
 

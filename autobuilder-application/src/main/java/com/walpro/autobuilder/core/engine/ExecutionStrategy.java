@@ -1,26 +1,29 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signals;
+import com.walpro.autobuilder.run.StrategyView;
+
+import java.util.Set;
 
 /**
- * T4-MF: decides which roles run in a cycle, in what order, and when the cycle ends. The loop runs one strategy;
- * {@link AdaptiveExecutionStrategy} is the default, and another is a bean of this type in its place.
+ * T4-MF: decides which capabilities are used in a cycle, in what order, and when the cycle ends. The loop runs one
+ * strategy; {@link AdaptiveExecutionStrategy} is the default, and another is a bean of this type in its place.
  *
- * <p>A strategy chooses; it does not run a role itself. Every role it picks goes through
- * {@link ExecutionEngine#run}, so the checks there hold whichever strategy chose.
+ * <p>A strategy proposes and does nothing itself: it reads the cycle through a {@link StrategyView} and answers with a
+ * {@link Step}, which the {@link ExecutionEngine} has carried out.
  */
 public interface ExecutionStrategy {
 
-    /** One cycle: the roles to run are taken from {@code roles.agents()} and run with {@code roles.run}. */
-    CycleContextData runCycle(CycleContextData context, ExecutionEngine roles);
+    /** @param capabilities the names a step may use */
+    CyclePlan begin(StrategyView cycle, Set<String> capabilities);
 
     /**
-     * The end of every cycle, once its effects are applied: the strategy brings what it carries to the next cycle up to
-     * date. A strategy that carries nothing leaves the context as it is.
+     * The end of every cycle, once its effects are applied: the signals the strategy carries to the next one. A strategy
+     * that carries nothing leaves them as they are.
      *
-     * @param ran whether the cycle ran at all; false for one a pause or already met criteria ended before any role
+     * @param ran whether the cycle ran at all; false for one a pause or already met criteria ended before any step
      */
-    default CycleContextData endCycle(CycleContextData context, boolean ran) {
-        return context;
+    default Signals endCycle(StrategyView cycle, boolean ran) {
+        return cycle.signals();
     }
 }

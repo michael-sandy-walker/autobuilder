@@ -31,7 +31,7 @@ final class StagedMergeFixture {
 
     private StagedMergeFixture() {}
 
-    static MergeAgent agent(FileService files, MutationSnapshotService snapshots, MergeProcessor processor,
+    static IntegrationCoordinator agent(FileService files, MutationSnapshotService snapshots, MergeProcessor processor,
                             BuildExecutor build, GoalFixture goals, MergeActionRegistrar registrar,
                             JournalCandidateFixture journal) {
         var classifier = TestBuildToolRegistry.classifier();
@@ -41,7 +41,7 @@ final class StagedMergeFixture {
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, com.walpro.autobuilder.build.TreeCompiler.unrecorded(build), mock(CompileFixInjector.class), fragmentation);
-        var agent = new MergeAgent(files, journal.collector(files), processor,
+        var agent = new IntegrationCoordinator(files, journal.collector(files), processor,
                 new CycleMergeTracker(), registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);

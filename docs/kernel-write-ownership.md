@@ -51,18 +51,18 @@ build output, not artifact state, and is left out below.
 
 | Writer (file:line) | Called by, when | What it changes | Read next by | Kernel owner |
 |---|---|---|---|---|
-| `CompileProbeService.probe` `:294`, deletions `:309` | `EvaluationAgent`, step 3, in place mode | Proposal files written into `output/`, deletions applied, originals kept for rollback | The compile in the same call; the model's evaluation; the merge in the same cycle if accepted | Working tree. Becomes a copy (`T4-KC`, built behind a flag) |
+| `CompileProbeService.probe` `:294`, deletions `:309` | `EvaluationCoordinator`, step 3, in place mode | Proposal files written into `output/`, deletions applied, originals kept for rollback | The compile in the same call; the model's evaluation; the merge in the same cycle if accepted | Working tree. Becomes a copy (`T4-KC`, built behind a flag) |
 | `CompileProbeService.tryInjectAndReProbe` `:544` | Same probe, when an injector repairs a compile failure | Injector-written files in `output/` (also mirrored to `mutations/<cycle>/` `:548`) | Re-probe; merge | Working tree; the repair must become part of the proposal the kernel accepts (`T4-KB` captures it in shadow) |
-| `CompileProbeService.rollback` -> `MergeRollbackService.rollback` `:53`, `:61` | `EvaluationAgent` on rejection; `MergeAgent` deferred probe `:582` | Restores originals, deletes newly added files | Next cycle's evolution and evaluation | Working tree |
+| `CompileProbeService.rollback` -> `MergeRollbackService.rollback` `:53`, `:61` | `EvaluationCoordinator` on rejection; `IntegrationCoordinator` deferred probe `:582` | Restores originals, deletes newly added files | Next cycle's evolution and evaluation | Working tree |
 | `TestDependencyEnsurer.ensure` `:60` | `CompileProbeService` before a probe; `GoalPlannerService` | Adds the test starter to `output/pom.xml` | Every later build | Working tree when part of a probe; otherwise a repair that needs its own proposal (`T4-KG`) |
 | `ClaimTests.place` `:44`, `:80` (removed on close `:118`) | `TestRunGate` during a test run on `output/` `:309` | Temporary test files under the test sources, deleted after the run | The same test run | Working tree. A write into the live tree that a crash would leave behind |
 | `DerivedTests.restore` `:1009` | `TestRunGate` before a test run `:289` | Rewrites accepted derived tests into `output/` | The test run; later builds; merges | Projection of accepted derived tests. Needs an owner: today it rewrites published files outside any merge |
 | `ValueObservationProbe` `:177`, deleted `:185`-`:189` | `StagedTestFailureHeuristic`, `GoalPlannerService`, `TestAssertionVocabulary` | A probe test class written into `output/` source tree, built, then deleted | The probe's own build | Working tree. A heuristic writing into the published tree; should run in a copy |
-| `MergeAgent.execute` `:266` | `MergeAgent`, step 4 | Synthesized content of each merged file | Post-merge build `:350`; every later cycle | `BeginIntegration` -> publish -> `VerifyIntegration` (`T4-KG`, `T4-KJ`) |
-| `MergeAgent` deletions `:703` | Same | Files removed by accepted proposals | Same | Same |
-| `MergeRollbackService.rollback` via `MergeAgent` `:377` | Failed post-merge build | Restores the pre-merge tree | Next cycle | `ReportIntegrationFailure` plus verified recovery (`T4-KE` built the recovery in the kernel; not wired) |
-| `StructuralTreeRepair.repairTree` `:110`, `:156`, `:158` | `MergeAgent` after merge `:448`; `AutobuilderService` on continuing a lineage `:770` | Rewrites type registrations, moves files | Next build | A repair: its own proposal, evaluated before publication (`T4-KG` DoD: "Capture build or structural repairs as distinct changes") |
-| `MergeAgent` deferred probe -> `CompileProbeService.probe` `:569` | Merge of a proposal accepted in an earlier cycle | Same as the evaluation probe, in `output/` | Merge decision | Working tree; isolated behind a flag (`bd7f64d2`) |
+| `IntegrationCoordinator.execute` `:266` | `IntegrationCoordinator`, step 4 | Synthesized content of each merged file | Post-merge build `:350`; every later cycle | `BeginIntegration` -> publish -> `VerifyIntegration` (`T4-KG`, `T4-KJ`) |
+| `IntegrationCoordinator` deletions `:703` | Same | Files removed by accepted proposals | Same | Same |
+| `MergeRollbackService.rollback` via `IntegrationCoordinator` `:377` | Failed post-merge build | Restores the pre-merge tree | Next cycle | `ReportIntegrationFailure` plus verified recovery (`T4-KE` built the recovery in the kernel; not wired) |
+| `StructuralTreeRepair.repairTree` `:110`, `:156`, `:158` | `IntegrationCoordinator` after merge `:448`; `AutobuilderService` on continuing a lineage `:770` | Rewrites type registrations, moves files | Next build | A repair: its own proposal, evaluated before publication (`T4-KG` DoD: "Capture build or structural repairs as distinct changes") |
+| `IntegrationCoordinator` deferred probe -> `CompileProbeService.probe` `:569` | Merge of a proposal accepted in an earlier cycle | Same as the evaluation probe, in `output/` | Merge decision | Working tree; isolated behind a flag (`bd7f64d2`) |
 | `RunnableJarGuarantee` `:208` | `PackageGate`, `BootGate`, `GoalPlannerService` closure gates | Rewrites `output/pom.xml` (entry point / packaging) | Package and boot checks; later builds | A repair that changes published bytes: needs its own proposal (`T4-KG`) |
 | `BrokenTestQuarantine` `:130` | `GoalPlannerService` `:4797` when a blocked work item is revisited | Moves test files out of `output/` into quarantine | Next build and test run | A change to published bytes decided by goal bookkeeping: needs a proposal or an explicit kernel decision (`T4-KG` / `T4-KK`) |
 
@@ -70,9 +70,9 @@ build output, not artifact state, and is left out below.
 
 | Writer | Called by, when | Path | Read next by | Kernel owner |
 |---|---|---|---|---|
-| `MutationApplier.writeFile` `:96`, `:101` | `EvolutionAgent` `:216`, step 2 | `mutations/<cycle>/<files>` | Evaluation probe; `FileVariantCollector` at merge | `ProposeMutation` (content store) |
-| `MutationSnapshotService.writeMutationMeta` (`MutationApplier`) | `EvolutionAgent` | `mutations/<cycle>/meta.json`: the proposal's provenance | The first-open import (`LegacyProjectImport`); the goal explorer (which goal a cycle served) | `ProposeMutation`. T4-MN (2026-12-13): the acceptance and merged fields are no longer written after evolution; the journal is their only record (`KernelArtifactPublisher.publishedCycles`) |
-| `CompileProbeService.stageAcceptedRepairs` `:208` | `EvaluationAgent`, copy mode, on acceptance | `mutations/<cycle>/<repaired files>` | Merge | Part of the accepted proposal (`T4-KB` links the repaired candidate) |
+| `MutationApplier.writeFile` `:96`, `:101` | `CandidateCoordinator` `:216`, step 2 | `mutations/<cycle>/<files>` | Evaluation probe; `FileVariantCollector` at merge | `ProposeMutation` (content store) |
+| `MutationSnapshotService.writeMutationMeta` (`MutationApplier`) | `CandidateCoordinator` | `mutations/<cycle>/meta.json`: the proposal's provenance | The first-open import (`LegacyProjectImport`); the goal explorer (which goal a cycle served) | `ProposeMutation`. T4-MN (2026-12-13): the acceptance and merged fields are no longer written after evolution; the journal is their only record (`KernelArtifactPublisher.publishedCycles`) |
+| `CompileProbeService.stageAcceptedRepairs` `:208` | `EvaluationCoordinator`, copy mode, on acceptance | `mutations/<cycle>/<repaired files>` | Merge | Part of the accepted proposal (`T4-KB` links the repaired candidate) |
 | `MutationSnapshotService` `:156`, `:187` | `CyclePersistenceService.persistSnapshot`, step 6 | `snapshots/<cycle>/` (copy of `output/` + state file) | Rewind, preserved artifact, Observatory | Projection of a published revision |
 | `CheckpointService` `:147`, `:257`, `:267`, prune `:298`, `:684` | `AutobuilderService` `:1702`, `:2370` | `checkpoints/<cycle>/`, `checkpoints/position.json` | Rewind; resume | Operational (rewind reproduces a state; `T4-KH` decides whether the journal replaces it) |
 | `CheckpointArchive` `:91`, `:136`, `:154`, prune `:208` | `CheckpointService` | `checkpoint-archive/<cycle>/` | Rewind | Operational |
@@ -96,10 +96,10 @@ closure gates and blocker injection change goals without a caller asking.
 
 | In-cycle caller | State-changing calls (count of call sites) |
 |---|---|
-| `PlannerAgent` | `addSubGoal` 3, `setAcceptanceCriteria` 2, `setPlanRationale` 2, `setUndefinedSymbols` 2, `clearRehabilitationVotes` 4, `setCurrentSubGoal` 1, `fulfilledInsteadOfPruned` 1 |
+| `PlanningCoordinator` | `addSubGoal` 3, `setAcceptanceCriteria` 2, `setPlanRationale` 2, `setUndefinedSymbols` 2, `clearRehabilitationVotes` 4, `setCurrentSubGoal` 1, `fulfilledInsteadOfPruned` 1 |
 | `AnalysisAgent` | `addSubGoal`, `saveGoalMetadata`, `setAcceptanceCriteria`, `setUndefinedSymbols` |
 | `CycleExecutor` | `applyGoalProgress` 3, `saveCriteriaPassStatus`, `saveCriteriaFailStreak`, `saveSubgoalRequests` 2, `promoteSatisfiedLeaves`, `injectGraduationMicroSubgoals`, `injectObservedBehaviouralDefect`, `setCurrentCycleContext` |
-| `MergeAgent` | `incrementGoalMergeCount`, `recordMergedFiles` |
+| `IntegrationCoordinator` | `incrementGoalMergeCount`, `recordMergedFiles` |
 | `AutobuilderService` | `applyGoalProgress` 5, `saveCriteriaPassStatus` 2, `setAcceptanceCriteria`, `resetGoalMetadataInt` |
 | `BlockerSubgoalInjector`, `GoalConsolidationService` | subgoal injection and consolidation |
 
@@ -115,9 +115,9 @@ All cycle writes go through these services. Each agent records its actions throu
 |---|---|---|---|
 | `Neo4jAgentGraphService` | `registerAction`, `linkActionOutput`, `attachPlannerMetadata`, `linkCriterionResults`, `recordCompletionResults` | Planner, evolution, evaluation, merge, scope, interpretation, deliberation registrars; `CompileFixInjectionRegistrar`; `CriteriaVerificationService`; `TerminalAgentRecorder` | Projection of the journal (actions, evidence) |
 | `Neo4jGoalGraphService` | `save`, `setState`, `markCompleted`, `recordStatusTransition`, `setParent`, `markRewoundOut` | `GoalPlannerService`, `GoalKindClassifier`, `GoalTransitionLog` | Today the primary goal store; becomes a projection at `T4-KK` |
-| `Neo4jEvolutionGraphService` | `saveAttempt` | `EvolutionAgent` | Projection of `ProposeMutation` |
-| `Neo4jMergeGraphService` | `save` | `MergeProcessor` (from `MergeAgent`) | Projection of integration events |
-| `Neo4jScoreHistoryService` | `recordScores`, `recordGlobalScore`, `recordGoalEvaluation`, `recordGoalAcceptance`, `recordGoalEvent` | `ScoringService` (from `EvaluationAgent`), `CycleScoreRecorder` (from `CycleExecutor`) | Projection of evaluation evidence |
+| `Neo4jEvolutionGraphService` | `saveAttempt` | `CandidateCoordinator` | Projection of `ProposeMutation` |
+| `Neo4jMergeGraphService` | `save` | `MergeProcessor` (from `IntegrationCoordinator`) | Projection of integration events |
+| `Neo4jScoreHistoryService` | `recordScores`, `recordGlobalScore`, `recordGoalEvaluation`, `recordGoalAcceptance`, `recordGoalEvent` | `ScoringService` (from `EvaluationCoordinator`), `CycleScoreRecorder` (from `CycleExecutor`) | Projection of evaluation evidence |
 | `Neo4jCheckpointGraphService` | `record` | `CheckpointService` | Operational |
 | `SmsCycleIngestor` | `ingestCycle` | `AutobuilderService` `:1707`, step 6 | Operational (semantic memory) |
 | `Neo4jStuckPriors` | through `GraphActions` | `StuckLayer` | Operational |
@@ -151,7 +151,7 @@ paths. Each one has a writer above:
 
 | Path in the run | Writer |
 |---|---|
-| `output/` | Merge (`MergeAgent`); with copy mode nothing else wrote it during evaluation |
+| `output/` | Merge (`IntegrationCoordinator`); with copy mode nothing else wrote it during evaluation |
 | `mutations/<cycle>/*.java`, `meta.json` | `MutationApplier`, `MutationSnapshotService` |
 | `snapshots/<cycle>/` | `MutationSnapshotService` via `CyclePersistenceService` |
 | `checkpoints/`, `checkpoint-archive/` | `CheckpointService`, `CheckpointArchive` |
@@ -169,7 +169,7 @@ evaluation and deferred-probe isolation off.
 
 | Case | Observed file operations | Writer confirmed |
 |---|---|---|
-| Entry accepted | Two writes to the live `Entry.java`, one before evaluation and a second after merge adopted the variant as an overwrite | `CompileProbeService` and `MergeAgent` |
+| Entry accepted | Two writes to the live `Entry.java`, one before evaluation and a second after merge adopted the variant as an overwrite | `CompileProbeService` and `IntegrationCoordinator` |
 | Entry rejected | Created the live `Entry.java` at 16:09:23.172 and removed it at 16:09:43.227, immediately before the rollback log | `CompileProbeService` and `MergeRollbackService` |
 
 The traces used `strace -f` filtered to the four paths. Claim tests, value probes and quarantine moves remain
@@ -179,14 +179,14 @@ covered by the code audit. The Cashbook fixture did not exercise them.
 
 **Into the staged merge (`T4-KG`)**, so that the published tree changes only after the final bytes are evaluated:
 
-1. Merge synthesis and deletions (`MergeAgent` `:266`, `:703`).
+1. Merge synthesis and deletions (`IntegrationCoordinator` `:266`, `:703`).
 2. Repairs that today land on published bytes after or outside evaluation: `StructuralTreeRepair` after merge,
    `RunnableJarGuarantee` from the package and boot gates, `TestDependencyEnsurer` outside a probe,
    `BrokenTestQuarantine` from goal bookkeeping, `DerivedTests.restore`.
-3. The deferred-proposal probe at merge (`MergeAgent` `:569`; already isolatable).
+3. The deferred-proposal probe at merge (`IntegrationCoordinator` `:569`; already isolatable).
 
 **Through the kernel and the reserved-file writer (`T4-KJ`)**: the single publish of the staged result, its
-rollback (today `MergeRollbackService` via `MergeAgent` `:377`), and the acceptance field in
+rollback (today `MergeRollbackService` via `IntegrationCoordinator` `:377`), and the acceptance field in
 `mutations/<cycle>/meta.json`, which `FileVariantCollector` reads to decide what merges and which `T4-KI` replaces
 with the kernel's verdict.
 
@@ -229,15 +229,15 @@ the old publication and live-reconciliation events. T4-MN (2026-12-13) removed b
 (`LegacyMergePublished`, `LegacyLiveChangeObserved`): no build writes them and no project journal holds them; only
 three of the 2026-12-04 evidence journals did, and those no longer replay.
 
-Compared with `36ab25d0`, `EvaluationAgent` went from 1,687 to 1,695 lines and retains two probe routes,
-in-place and disposable. `MergeAgent` went from 1,138 to 1,150 lines and has three publication routes across
+Compared with `36ab25d0`, `EvaluationCoordinator` went from 1,687 to 1,695 lines and retains two probe routes,
+in-place and disposable. `IntegrationCoordinator` went from 1,138 to 1,150 lines and has three publication routes across
 configurations, up from two. The two compatibility routes are the in-place and staged legacy publishers.
 Fenced mode selects a single publisher for the verified staged merge.
 
 ## T4-MA baseline audit
 
 The audit at `46af0238` revisited the earlier writer inventory with the
-branch's fenced default. `MergeAgent.publishStaged` calls
+branch's fenced default. `IntegrationCoordinator.publishStaged` calls
 `KernelArtifactPublisher.publishMerge`. `StagedPomRepair`,
 `StagedLineageRepair` and `StagedTestTree` call `publishRepair` after
 checking a disposable tree. `FencedTreePublisher` applies the admitted

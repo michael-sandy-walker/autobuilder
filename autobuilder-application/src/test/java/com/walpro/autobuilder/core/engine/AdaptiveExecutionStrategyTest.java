@@ -1,8 +1,10 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
-import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
-import com.walpro.autobuilder.roles.planner.PlannerAgent;
+import com.walpro.autobuilder.roles.evolution.CandidateCoordinator;
+import com.walpro.autobuilder.roles.planner.PlanningCoordinator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
@@ -17,15 +19,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 class AdaptiveExecutionStrategyTest {
 
     private final DeliberationService deliberationService = mock(DeliberationService.class);
     private final ExecutionEligibilityExplainer executionEligibilityExplainer = mock(ExecutionEligibilityExplainer.class);
     private final DeliberationExecutionGate deliberationExecutionGate = new DeliberationExecutionGate();
 
-    private ExecutionEngine newEngine(List<ExecutionAgent> agents) {
-        return new ExecutionEngine(agents,
+    private CycleSteps newEngine(List<StepCoordinator> agents) {
+        return CycleStepsOf.strategy(agents,
                 new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
     }
 
@@ -42,29 +44,27 @@ class AdaptiveExecutionStrategyTest {
         // deliberation is deterministic for test
         DeliberationResult deliberationResult = DeliberationResult.noop("test");
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), deliberationResult));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), deliberationResult));
 
         // Two agents: one runs, one does not
-        PlannerAgent runnable = mock(PlannerAgent.class);
-        when(runnable.name()).thenReturn("planner");
-        when(runnable.role()).thenReturn("planner");
+        PlanningCoordinator runnable = mock(PlanningCoordinator.class);
+        when(runnable.capability()).thenReturn("planner");
         when(executionEligibilityExplainer.canExecute(eq("planner"), any())).thenReturn(true);
-        when(runnable.execute(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0)); // no-op
+        when(runnable.carryOut(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0)); // no-op
 
-        EvolutionAgent blocked = mock(EvolutionAgent.class);
-        when(blocked.name()).thenReturn("evolution");
-        when(blocked.role()).thenReturn("evolution");
+        CandidateCoordinator blocked = mock(CandidateCoordinator.class);
+        when(blocked.capability()).thenReturn("evolution");
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(false);
 
-        ExecutionEngine engine = newEngine(List.of(runnable, blocked));
+        CycleSteps engine = newEngine(List.of(runnable, blocked));
 
         CycleContextData out = engine.runCycle(ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.deliberationResult()).isEqualTo(deliberationResult);
 
-        verify(runnable, atLeastOnce()).execute(any());
-        verify(blocked, never()).execute(any());
+        verify(runnable, atLeastOnce()).carryOut(any());
+        verify(blocked, never()).carryOut(any());
     }
 
     @Test
@@ -75,15 +75,15 @@ class AdaptiveExecutionStrategyTest {
                 .build()
                 .withGoalExhaustedReason("test");
 
-        PlannerAgent agent = mock(PlannerAgent.class);
-        when(agent.role()).thenReturn("planner");
+        PlanningCoordinator agent = mock(PlanningCoordinator.class);
+        when(agent.capability()).thenReturn("planner");
 
-        ExecutionEngine engine = newEngine(List.of(agent));
+        CycleSteps engine = newEngine(List.of(agent));
 
         CycleContextData out = engine.runCycle(ctx);
 
         verify(deliberationService, never()).deliberate(any());
-        verify(agent, never()).execute(any());
+        verify(agent, never()).carryOut(any());
         assertThat(com.walpro.autobuilder.run.DerivedFacts.goalExhausted(out)).isTrue();
     }
 
@@ -104,30 +104,26 @@ class AdaptiveExecutionStrategyTest {
 
         DeliberationResult deliberationResult = DeliberationResult.noop("test");
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), deliberationResult));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), deliberationResult));
 
-        PlannerAgent planner = mock(PlannerAgent.class);
-        when(planner.name()).thenReturn("planner");
-        when(planner.role()).thenReturn("planner");
-        when(planner.getSupportedSignals()).thenReturn(BasicSignals.PLANNER_SIGNALS);
-        when(planner.execute(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0));
+        PlanningCoordinator planner = mock(PlanningCoordinator.class);
+        when(planner.capability()).thenReturn("planner");
+        when(planner.carryOut(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0));
         when(executionEligibilityExplainer.canExecute(eq("planner"), any())).thenReturn(true);
 
-        EvolutionAgent evolution = mock(EvolutionAgent.class);
-        when(evolution.name()).thenReturn("evolution");
-        when(evolution.role()).thenReturn("evolution");
-        when(evolution.getSupportedSignals()).thenReturn(BasicSignals.EVOLUTION_SIGNALS);
-        when(evolution.execute(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0));
+        CandidateCoordinator evolution = mock(CandidateCoordinator.class);
+        when(evolution.capability()).thenReturn("evolution");
+        when(evolution.carryOut(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0));
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(true);
 
-        ExecutionEngine engine = newEngine(List.of(planner, evolution));
+        CycleSteps engine = newEngine(List.of(planner, evolution));
 
         var inOrder = inOrder(evolution, planner);
         engine.runCycle(ctx);
 
         // Evolution must have been called before planner.
-        inOrder.verify(evolution).execute(any());
-        inOrder.verify(planner).execute(any());
+        inOrder.verify(evolution).carryOut(any());
+        inOrder.verify(planner).carryOut(any());
     }
 
     @Test
@@ -138,15 +134,15 @@ class AdaptiveExecutionStrategyTest {
                 .build()
                 .withPausedReason("test");
 
-        PlannerAgent agent = mock(PlannerAgent.class);
-        when(agent.role()).thenReturn("planner");
+        PlanningCoordinator agent = mock(PlanningCoordinator.class);
+        when(agent.capability()).thenReturn("planner");
 
-        ExecutionEngine engine = newEngine(List.of(agent));
+        CycleSteps engine = newEngine(List.of(agent));
 
         CycleContextData out = engine.runCycle(ctx);
 
         verify(deliberationService, never()).deliberate(any());
-        verify(agent, never()).execute(any());
+        verify(agent, never()).carryOut(any());
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(out)).isTrue();
     }
 }

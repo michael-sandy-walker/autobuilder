@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
@@ -34,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
 import com.walpro.autobuilder.run.goal.GoalKind;
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 /**
  * T4-J Phase 3: frozen-cycle decision observer (T4-J Phase 3).
  *
@@ -274,7 +276,7 @@ public final class FrozenCycleObserver {
 
         DeliberationService deliberation = mock(DeliberationService.class, withSettings().lenient());
         lenient().when(deliberation.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0),
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(),
                         validator.validate(proposer.propose(inv.getArgument(0)))));
 
         ExecutionEligibilityExplainer neverEligible =
@@ -285,10 +287,7 @@ public final class FrozenCycleObserver {
         AdaptiveExecutionStrategy strategy =
                 new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), neverEligible, SignalAgings.plain());
         strategy.setBehaviourLogger(logger);
-        if (world.buildBlockActive()) {
-            strategy.setBuildBlockGate(mock(BuildBlockGate.class, withSettings().lenient()));
-        }
-        ExecutionEngine engine = new ExecutionEngine(stubAgents(), strategy, neverEligible);
+        CycleSteps engine = CycleStepsOf.strategy(stubAgents(), strategy, neverEligible);
         engine.runCycle(state);
 
         List<BehaviourEvent.AgentRanking> ranked = captured.stream()
@@ -370,27 +369,20 @@ public final class FrozenCycleObserver {
     }
 
 
-    /**
-     * Stub agents mirroring the production fleet's ranking-relevant surface: role, the
-     * BasicSignals fitness sets, and each agent's priority (AnalysisAgent overrides to 1.5;
-     * the rest use the ExecutionAgent interface defaults).
-     */
-    private static List<ExecutionAgent> stubAgents() {
+    /** One stand-in per capability of a cycle; what orders them is the strategy's own. */
+    private static List<StepCoordinator> stubAgents() {
         return List.of(
-                stub("planner", BasicSignals.PLANNER_SIGNALS, 1.0),
-                stub("evolution", BasicSignals.EVOLUTION_SIGNALS, 3.0),
-                stub("evaluation", BasicSignals.EVALUATION_SIGNALS, 2.0),
-                stub("merge", BasicSignals.MERGE_SIGNALS, 4.0)
+                stub("planner"),
+                stub("evolution"),
+                stub("evaluation"),
+                stub("merge")
         );
     }
 
-    private static ExecutionAgent stub(String role, Set<SignalType> supported, double priority) {
-        return new ExecutionAgent() {
-            @Override public String name() { return role; }
-            @Override public String role() { return role; }
-            @Override public Set<SignalType> getSupportedSignals() { return supported; }
-            @Override public double priority(CycleContextData ctx) { return priority; }
-            @Override public CycleContextData execute(CycleContextData ctx) { return ctx; }
+    private static StepCoordinator stub(String role) {
+        return new StepCoordinator() {
+            @Override public String capability() { return role; }
+            @Override public CycleContextData carryOut(CycleContextData ctx) { return ctx; }
         };
     }
 
@@ -420,7 +412,7 @@ public final class FrozenCycleObserver {
         lenient().when(gate.isActive(any())).thenReturn(world.buildBlockActive());
         lenient().when(gate.isEligible(anyString(), any()))
                 .thenAnswer(inv -> world.buildEligibleRoles().contains((String) inv.getArgument(0)));
-        explainer.setBuildBlockGate(gate);
+        explainer.setBuildBlock(gate);
 
         return explainer;
     }

@@ -19,7 +19,7 @@ import static org.mockito.Mockito.mock;
 
 import com.walpro.autobuilder.roles.evolution.EvolutionBriefing;
 /**
- * The evolution model for tests of {@link EvolutionAgent}: the outcome it answers for a normal and for a divergent
+ * The evolution model for tests of {@link CandidateCoordinator}: the outcome it answers for a normal and for a divergent
  * request, and how often each was asked. The brief is a mock, so no prompt is rendered.
  */
 public final class EvolutionScript {

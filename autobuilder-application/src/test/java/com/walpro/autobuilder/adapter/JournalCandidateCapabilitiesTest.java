@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.adapter;
 
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
+import com.walpro.autobuilder.roles.evolution.CandidateCoordinator;
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
@@ -24,7 +25,7 @@ import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
@@ -113,7 +114,7 @@ class JournalCandidateCapabilitiesTest {
                 new Register(metadata, provider.descriptor(), implementation.artifact(), implementation.digest()));
 
         var engine = engine(files, runtime);
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-before")).kernelCandidateObservationId()).isNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-before")).kernelCandidateObservationId()).isNull();
         assertThat(provider.calls).isZero();
 
         var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
@@ -128,7 +129,7 @@ class JournalCandidateCapabilitiesTest {
 
         if (!CandidateCapability.CONTRACT.input().version().value().equals(contractVersion)) {
             long revision = runtime.journalRevision();
-            var fallback = engine.tryExecuteRole("evolution", cycle("cycle-incompatible-contract"));
+            var fallback = engine.useWhenEligible("evolution", cycle("cycle-incompatible-contract"));
             assertThat(fallback.evolutionOutcome().summary()).isEqualTo("legacy fallback");
             assertThat(fallback.kernelCandidateObservationId()).isNull();
             assertThat(provider.calls).isZero();
@@ -137,12 +138,12 @@ class JournalCandidateCapabilitiesTest {
         }
 
         provider.path = "outside.txt";
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-denied")).kernelCandidateObservationId()).isNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-denied")).kernelCandidateObservationId()).isNull();
         assertThat(kernel.view().state().mutations()).isEmpty();
         assertThat(directory.resolve("mutations/cycle-denied/outside.txt")).doesNotExist();
 
         provider.path = "Ledger.txt";
-        var result = engine.tryExecuteRole("evolution", cycle("cycle-approved"));
+        var result = engine.useWhenEligible("evolution", cycle("cycle-approved"));
         assertThat(provider.calls).isEqualTo(2);
         assertThat(directory.resolve("mutations/cycle-approved/Ledger.txt")).hasContent("from provider");
         assertThat(directory.resolve("output/Ledger.txt")).hasContent("baseline");
@@ -184,7 +185,7 @@ class JournalCandidateCapabilitiesTest {
         assertThat(directory.resolve("output/Ledger.txt")).hasContent("from provider");
 
         submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "stop"));
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-revoked")).kernelCandidateObservationId()).isNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-revoked")).kernelCandidateObservationId()).isNull();
         assertThat(provider.calls).isEqualTo(2);
     }
 
@@ -200,7 +201,7 @@ class JournalCandidateCapabilitiesTest {
         var provider = new Writer(CandidateCapability.CONTRACT.input().version());
         var runtime = promoted(kernel, observations, provider);
 
-        var proposed = engine(files, runtime).tryExecuteRole("evolution", cycle("cycle-repaired"));
+        var proposed = engine(files, runtime).useWhenEligible("evolution", cycle("cycle-repaired"));
         var original = observations.load(proposed.kernelCandidateObservationId()).orElseThrow();
         var providerAttempt = kernel.view().state().mutations().get(new MutationId(original.id())).proposal().attemptId();
 
@@ -283,13 +284,13 @@ class JournalCandidateCapabilitiesTest {
         }}, List.of(provider, builtIn), builtIn, ProviderJars.none());
         new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
-        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+        var agent = new CandidateCoordinator(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
                 mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
-        var byInstalled = agent.execute(cycle("cycle-installed")).kernelCandidateObservationId();
+        var byInstalled = agent.carryOut(cycle("cycle-installed")).kernelCandidateObservationId();
         assertThat(provider.calls).isEqualTo(1);
         var builtInReference = builtIn.descriptor().reference();
         var registration = kernel.view().state().capabilities().get(builtInReference);
@@ -297,10 +298,10 @@ class JournalCandidateCapabilitiesTest {
 
         submit(installed, kernel, operator, metadata -> new Revoke(metadata,
                 provider.descriptor().reference(), "make way for the built-in"));
-        var byBuiltIn = agent.execute(cycle("cycle-built-in")).kernelCandidateObservationId();
+        var byBuiltIn = agent.carryOut(cycle("cycle-built-in")).kernelCandidateObservationId();
         assertThat(provider.calls).isEqualTo(1);
         long revision = installed.journalRevision();
-        agent.execute(cycle("cycle-again"));
+        agent.carryOut(cycle("cycle-again"));
         assertThat(kernel.view().state().capabilities().values().stream()
                 .filter(c -> c.descriptor().reference().id().equals(builtInReference.id()))).hasSize(1);
 
@@ -349,13 +350,13 @@ class JournalCandidateCapabilitiesTest {
                 List.of(builtIn), builtIn, ProviderJars.none());
         new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
-        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+        var agent = new CandidateCoordinator(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
                 mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
-        var result = agent.execute(cycle("cycle-contradiction"));
+        var result = agent.carryOut(cycle("cycle-contradiction"));
 
         assertThat(result.evolutionOutcome().deletedFiles()).containsExactly("Ledger.txt");
         assertThat(result.kernelCandidateObservationId()).isNull();
@@ -541,7 +542,7 @@ class JournalCandidateCapabilitiesTest {
 
         // Registered is not selectable; certified by one actor and promoted by another, it is.
         var engine = engine(files, runtime);
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-registered")).kernelCandidateObservationId()).isNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-registered")).kernelCandidateObservationId()).isNull();
         var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
         var provider = jars.of(reference).orElseThrow().provider();
         var implementation = runtime.implementation(provider);
@@ -553,15 +554,15 @@ class JournalCandidateCapabilitiesTest {
                 CapabilityDescriptorDigest.of(provider.descriptor()), report, metadata.submittedAt().plusSeconds(120)));
         assertThat(runtime.promote(reference, "ready")).as("the operator promotes").isEmpty();
 
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-jar")).kernelCandidateObservationId()).isNotNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-jar")).kernelCandidateObservationId()).isNotNull();
         assertThat(directory.resolve("mutations/cycle-jar/Ledger.txt")).hasContent("from the jar");
         assertThat(directory.resolve(CandidateTasks.DIRECTORY + "/cycle-jar.json"))
                 .as("the task is recorded as the providers were asked it").exists();
 
         assertThat(runtime.withdraw(reference, "withdrawn")).isEmpty();
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-withdrawn")).kernelCandidateObservationId()).isNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-withdrawn")).kernelCandidateObservationId()).isNull();
         assertThat(runtime.rollBackTo(reference, "back")).as("withdrawn, not revoked: it can come back").isEmpty();
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-back")).kernelCandidateObservationId()).isNotNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-back")).kernelCandidateObservationId()).isNotNull();
         assertThat(runtime.revoke(reference, "for good")).isEmpty();
         assertThat(runtime.rollBackTo(reference, "again")).hasValueSatisfying(why -> assertThat(why).contains("REVOKED"));
     }
@@ -590,7 +591,7 @@ class JournalCandidateCapabilitiesTest {
         var two = runtime.proposeJar("ledger-2.jar", "operator").getFirst().reference();
         certifyAsTester(runtime, one);
         assertThat(runtime.promote(one, "version 1")).isEmpty();
-        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-one")).kernelCandidateObservationId()).isNotNull();
+        assertThat(engine.useWhenEligible("evolution", cycle("cycle-one")).kernelCandidateObservationId()).isNotNull();
         assertThat(directory.resolve("mutations/cycle-one/Ledger.txt")).hasContent("from version 1");
 
         assertThat(runtime.promote(two, "version 2")).as("version 1's certificate is not version 2's")
@@ -598,12 +599,12 @@ class JournalCandidateCapabilitiesTest {
         certifyAsTester(runtime, two);
         assertThat(runtime.promote(two, "version 2")).isEmpty();
         assertThat(runtime.registered(one).orElseThrow().status()).isEqualTo(CapabilityStatus.SUSPENDED);
-        engine.tryExecuteRole("evolution", cycle("cycle-two"));
+        engine.useWhenEligible("evolution", cycle("cycle-two"));
         assertThat(directory.resolve("mutations/cycle-two/Ledger.txt")).hasContent("from version 2");
 
         assertThat(runtime.rollBackTo(one, "version 2 regressed")).isEmpty();
         assertThat(runtime.registered(two).orElseThrow().status()).isEqualTo(CapabilityStatus.SUSPENDED);
-        engine.tryExecuteRole("evolution", cycle("cycle-rolled-back"));
+        engine.useWhenEligible("evolution", cycle("cycle-rolled-back"));
         assertThat(directory.resolve("mutations/cycle-rolled-back/Ledger.txt")).hasContent("from version 1");
     }
 
@@ -630,14 +631,14 @@ class JournalCandidateCapabilitiesTest {
                 ProviderJars.none());
         new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
-        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+        var agent = new CandidateCoordinator(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
                 mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
         assertThat(runtime.installedByTheApplication()).containsExactly(anywhere);
-        agent.execute(cycle("cycle-unproposed"));
+        agent.carryOut(cycle("cycle-unproposed"));
         assertThat(anywhere.calls).as("not installed by itself").isZero();
 
         var proposal = runtime.proposeInstalled("test:anywhere", "operator");
@@ -655,13 +656,13 @@ class JournalCandidateCapabilitiesTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> runtime.proposeInstalled("autobuilder:evolution", "operator"))
                 .hasMessageContaining("the built-in installs itself");
 
-        agent.execute(cycle("cycle-registered"));
+        agent.carryOut(cycle("cycle-registered"));
         assertThat(anywhere.calls).as("registered is not selectable").isZero();
         certifyAsTester(runtime, reference);
         assertThat(runtime.promote(reference, "ready")).isEmpty();
 
         anywhere.path = "Notes.txt";
-        var admitted = agent.execute(cycle("cycle-anywhere")).kernelCandidateObservationId();
+        var admitted = agent.carryOut(cycle("cycle-anywhere")).kernelCandidateObservationId();
         assertThat(anywhere.calls).isEqualTo(1);
         assertThat(admitted).isNotNull();
         assertThat(directory.resolve("mutations/cycle-anywhere/Notes.txt")).as("a file no path list names")
@@ -673,7 +674,7 @@ class JournalCandidateCapabilitiesTest {
                 .contains(CandidateWrite.WHOLE_PROJECT);
 
         anywhere.path = "../outside.txt";
-        var fellThrough = agent.execute(cycle("cycle-refused")).kernelCandidateObservationId();
+        var fellThrough = agent.carryOut(cycle("cycle-refused")).kernelCandidateObservationId();
         assertThat(anywhere.calls).isEqualTo(2);
         assertThat(fellThrough).isNotNull();
         assertThat(directory.resolve("mutations/cycle-refused/Ledger.txt")).as("the built-in answered")
@@ -682,7 +683,7 @@ class JournalCandidateCapabilitiesTest {
                 .extracting(a -> a.status()).containsExactlyInAnyOrder(ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED);
 
         assertThat(runtime.withdraw(reference, "too slow")).isEmpty();
-        agent.execute(cycle("cycle-withdrawn"));
+        agent.carryOut(cycle("cycle-withdrawn"));
         assertThat(anywhere.calls).isEqualTo(2);
     }
 
@@ -694,7 +695,7 @@ class JournalCandidateCapabilitiesTest {
         @Override
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "anywhere"), new CapabilityVersion("1")),
-                    "Writes anywhere", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(CONTRACT),
+                    "Writes anywhere", Set.of(CapabilityTypes.ofCycle("evolution")), Set.of(), Set.of(CONTRACT),
                     Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
         }
 
@@ -733,15 +734,15 @@ class JournalCandidateCapabilitiesTest {
         return ((ProjectKernel) ReflectionTestUtils.getField(runtime, "project")).projectId();
     }
 
-    private ExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {
+    private CycleSteps engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {
         var script = new EvolutionScript().answers(new EvolutionOutcome(List.of(), List.of(), "legacy fallback", ""));
-        var agent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, new MutationApplier(files, mock(MutationSnapshotService.class)),
+        var agent = new CandidateCoordinator(script.briefing, script.builtIn, script.registrar, script.graph, new MutationApplier(files, mock(MutationSnapshotService.class)),
                 mock(FingerprintService.class), mock(ProjectDiffService.class), mock(EvolutionGraphService.class),
                 mock(EvaluationGraphFacade.class), mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
         var eligibility = mock(ExecutionEligibilityExplainer.class);
         when(eligibility.canExecute(eq("evolution"), any())).thenReturn(true);
-        return new ExecutionEngine(List.of(agent),
+        return CycleStepsOf.strategy(List.of(agent),
                 new AdaptiveExecutionStrategy(mock(DeliberationService.class), mock(DeliberationExecutionGate.class), eligibility, SignalAgings.plain()), eligibility);
     }
 
@@ -774,7 +775,7 @@ class JournalCandidateCapabilitiesTest {
         @Override
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "ledger-writer"), new CapabilityVersion("1")),
-                    "Ledger writer", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(contract),
+                    "Ledger writer", Set.of(CapabilityTypes.ofCycle("evolution")), Set.of(), Set.of(contract),
                     Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
         }
 

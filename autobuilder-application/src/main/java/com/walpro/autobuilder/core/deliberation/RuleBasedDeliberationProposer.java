@@ -13,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.model.GoalProgressState;
 
@@ -28,7 +28,7 @@ import com.walpro.autobuilder.run.DeliberationMode;
 public class RuleBasedDeliberationProposer implements DeliberationProposer {
 
     @Override
-    public DeliberationResult propose(CycleContextData context) {
+    public DeliberationResult propose(StrategyView context) {
         if (context == null) {
             return DeliberationResult.noop("Context is null.");
         }
@@ -48,7 +48,7 @@ public class RuleBasedDeliberationProposer implements DeliberationProposer {
         // deadlock — the breaker puts the planner in prune-only mode, so REPLAN (planner+analysis
         // only) cannot inject new subgoals; if all subgoals are pruned, evolution has nothing to
         // work on. Return UNDIRECTED instead so all roles remain eligible. Evolution can attempt
-        // divergence; the breaker's prune-only constraint in PlannerAgent still holds.
+        // divergence; the breaker's prune-only constraint in PlanningCoordinator still holds.
         if (context.stagnationCircuitBreakerActive()) {
             ChannelRequest diverge = ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "CircuitBreaker",
                     ChannelRequest.horizonFromDecay(1.0, 0.10));
@@ -303,7 +303,7 @@ public class RuleBasedDeliberationProposer implements DeliberationProposer {
                 Map.of());
     }
 
-    private static double strength(CycleContextData ctx, SignalType type) {
+    private static double strength(StrategyView ctx, SignalType type) {
         if (ctx == null || type == null) return 0.0;
         // T4-BZ-3: every kind this helper is asked about is a request-family type — urgency
         // from the channel, stored-signal strength via the migration bridge.

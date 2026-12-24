@@ -127,11 +127,11 @@ class ScriptedPlannerRunsARecordedCycleTest {
         lenient().when(abandoned.findRelatedAbandonedGoals(anyString())).thenReturn(List.of());
         PlannerHost host = new PlannerHost(mock(PlannerGraphFacade.class), mock(PlannerActionRegistrar.class), capability,
                 grounding, mock(SystemCapabilityManifest.class), CapabilityRunner.unrecorded());
-        PlannerAgent agent = new PlannerAgent(host, com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Purpose.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
+        PlanningCoordinator agent = new PlanningCoordinator(host, com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Purpose.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
                 new SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), mock(GoalSimilarityService.class)),
                 grounding, abandoned);
 
-        agent.execute(CycleContextData.builder().cycleName("cycle-1").currentGoalId("root")
+        agent.carryOut(CycleContextData.builder().cycleName("cycle-1").currentGoalId("root")
                 .currentGoalDescription(SEED).build());
 
         List<String> goals = planner.getAllGoals().stream()

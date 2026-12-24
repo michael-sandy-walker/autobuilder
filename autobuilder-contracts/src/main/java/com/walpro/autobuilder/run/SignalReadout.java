@@ -50,7 +50,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
     private static final Set<SignalType> TOGGLES = Set.of(
             BasicSignals.SYSTEM_PAUSED, BasicSignals.STEERING_SUPPRESS);
 
-    public static SignalReadout of(CycleContextData ctx) {
+    public static SignalReadout of(StrategyView ctx) {
         if (ctx == null) {
             return new SignalReadout(null, List.of(), null);
         }
@@ -96,7 +96,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
     }
 
     /** Computed entries for the derived facts that are true on this context. */
-    private static List<Signal> derivedEntries(CycleContextData ctx) {
+    private static List<Signal> derivedEntries(StrategyView ctx) {
         List<Signal> out = new ArrayList<>();
         if (DerivedFacts.buildBroken(ctx)) {
             String source = (ctx.buildOutcome() != null

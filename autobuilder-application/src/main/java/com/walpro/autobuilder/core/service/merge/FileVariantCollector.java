@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.adapter.JournalContributors;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +26,7 @@ public class FileVariantCollector {
     /** T4-MH, T4-MN: the project journal's accepted candidates are the merge's only selection. */
     private final JournalContributors journalContributors;
 
-    public Map<String, JournalContributors.Pending> journalCandidates(CycleContextData context) {
+    public Map<String, JournalContributors.Pending> journalCandidates(StrategyView context) {
         try {
             var output = fileService.resolveSecurePath(context.outputPath());
             var root = fileService.getRootDir();
@@ -38,12 +38,12 @@ public class FileVariantCollector {
         }
     }
 
-    public boolean hasAnyVariant(CycleContextData context) {
+    public boolean hasAnyVariant(StrategyView context) {
         return !journalCandidates(context).isEmpty();
     }
 
     /** T4-MK: whether the journal holds an accepted candidate made for {@code plannerGoalId} that no merge integrated. */
-    public boolean hasPendingFor(CycleContextData context, String plannerGoalId) {
+    public boolean hasPendingFor(StrategyView context, String plannerGoalId) {
         return plannerGoalId != null
                 && journalCandidates(context).values().stream().anyMatch(p -> plannerGoalId.equals(p.plannerGoalId()));
     }

@@ -12,7 +12,7 @@ import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
@@ -50,7 +50,7 @@ class CycleExecutorGoalLoopTest {
     @TempDir
     Path tempDir;
 
-    private ExecutionEngine adaptiveExecutionEngine;
+    private CycleSteps adaptiveExecutionEngine;
     private SubGoalFulfillmentHeuristic subGoalFulfillmentHeuristic;
     private InterpretationService interpretationService;
     private CycleScoreRecorder cycleScoreRecorder;
@@ -68,7 +68,7 @@ class CycleExecutorGoalLoopTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        adaptiveExecutionEngine = mock(ExecutionEngine.class);
+        adaptiveExecutionEngine = mock(CycleSteps.class);
         subGoalFulfillmentHeuristic = mock(SubGoalFulfillmentHeuristic.class);
         interpretationService = mock(InterpretationService.class);
         cycleScoreRecorder = mock(CycleScoreRecorder.class);

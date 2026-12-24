@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.testsupport;
 
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.engine.SignalAging;
 import com.walpro.autobuilder.core.lifecycle.SignalLifetimeTracker;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -24,10 +25,11 @@ public final class SignalAgings {
         return new SignalAging(new SignalLifetimeTracker(), mock(SymbolGroundingService.class), logger);
     }
 
-    /** A mocked engine that ends its cycles as the adaptive strategy does. */
-    public static void endCyclesOf(ExecutionEngine engine, SignalAging aging) {
+    /** Mocked steps that end their cycles as the adaptive strategy does. */
+    public static void endCyclesOf(CycleSteps steps, SignalAging aging) {
         var strategy = new AdaptiveExecutionStrategy(null, null, null, aging);
-        lenient().when(engine.endCycle(any(), anyBoolean()))
-                .thenAnswer(call -> strategy.endCycle(call.getArgument(0), call.getArgument(1)));
+        lenient().when(steps.endCycle(any(), anyBoolean()))
+                .thenAnswer(call -> call.<CycleContextData>getArgument(0)
+                        .with(strategy.endCycle(call.getArgument(0), call.getArgument(1))));
     }
 }

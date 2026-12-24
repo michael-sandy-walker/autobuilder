@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
@@ -24,7 +26,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 /**
  * T4-J Phase 3d: multi-cycle replay with scripted agent effects.
  *
@@ -108,11 +110,11 @@ public final class SignalTrajectoryReplay {
         lenient().when(deliberation.deliberate(any(CycleContextData.class))).thenAnswer(inv -> {
             DeliberationResult dr = validator.validate(proposer.propose(inv.getArgument(0)));
             modeThisCycle[0] = dr.mode().name();
-            return new DeliberationDecision(inv.getArgument(0), dr);
+            return new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), dr);
         });
 
         ExecutionEligibilityExplainer eligibility = FrozenCycleObserver.realExplainer(world);
-        ExecutionEngine engine = new ExecutionEngine(scriptedAgents(roleScripts, executedThisCycle),
+        CycleSteps engine = CycleStepsOf.strategy(scriptedAgents(roleScripts, executedThisCycle),
                 new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), eligibility, SignalAgings.plain()), eligibility);
 
         List<CyclePoint> points = new ArrayList<>();
@@ -171,9 +173,9 @@ public final class SignalTrajectoryReplay {
     }
 
     /** Same ranking-relevant surface as FrozenCycleObserver's agents, plus the scripted effect. */
-    private static List<ExecutionAgent> scriptedAgents(
+    private static List<StepCoordinator> scriptedAgents(
             Map<String, UnaryOperator<CycleContextData>> roleScripts, List<String> executed) {
-        List<ExecutionAgent> agents = new ArrayList<>();
+        List<StepCoordinator> agents = new ArrayList<>();
         record Spec(String role, Set<SignalType> supported, double priority) {}
         for (Spec spec : List.of(
                 new Spec("planner", BasicSignals.PLANNER_SIGNALS, 1.0),
@@ -182,12 +184,9 @@ public final class SignalTrajectoryReplay {
                 new Spec("merge", BasicSignals.MERGE_SIGNALS, 4.0))) {
             UnaryOperator<CycleContextData> script =
                     roleScripts.getOrDefault(spec.role(), UnaryOperator.identity());
-            agents.add(new ExecutionAgent() {
-                @Override public String name() { return spec.role(); }
-                @Override public String role() { return spec.role(); }
-                @Override public Set<SignalType> getSupportedSignals() { return spec.supported(); }
-                @Override public double priority(CycleContextData c) { return spec.priority(); }
-                @Override public CycleContextData execute(CycleContextData c) {
+            agents.add(new StepCoordinator() {
+                @Override public String capability() { return spec.role(); }
+                @Override public CycleContextData carryOut(CycleContextData c) {
                     executed.add(spec.role());
                     return script.apply(c);
                 }

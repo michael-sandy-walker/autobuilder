@@ -48,7 +48,7 @@ class DeliberationServiceTest {
         DeliberationDecision d = service.deliberate(null);
 
         assertThat(d).isNotNull();
-        assertThat(d.context()).isNull();
+        assertThat(d.signals()).isNull();
         assertThat(d.result()).isNotNull();
         assertThat(d.result().mode()).isEqualTo(DeliberationMode.UNDIRECTED);
 
@@ -83,7 +83,7 @@ class DeliberationServiceTest {
 
         DeliberationDecision d = service.deliberate(ctx);
 
-        assertThat(d.context()).isSameAs(ctx); // no exhaustion signal injected => should be exact same instance
+        assertThat(d.signals()).isEqualTo(ctx.signals());
         assertThat(d.result()).isEqualTo(validated);
 
         verify(proposer).propose(ctx);
@@ -148,9 +148,7 @@ class DeliberationServiceTest {
 
         DeliberationDecision d = service.deliberate(ctx);
 
-        CycleContextData updated = d.context();
-        assertThat(updated).isNotNull();
-        assertThat(updated).isNotSameAs(ctx); // signal injection creates a new instance
+        CycleContextData updated = ctx.with(d.signals());
         assertThat(updated.hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isTrue();
 
         com.walpro.autobuilder.run.ChannelRequest s = updated.peekRequest(BasicSignals.SUBGOAL_EXHAUSTED);
@@ -195,7 +193,7 @@ class DeliberationServiceTest {
         DeliberationDecision d = service.deliberate(ctx);
 
         // contract: already-strong exhaustion should not "pump" -> same ctx instance
-        assertThat(d.context()).isSameAs(ctx);
+        assertThat(d.signals()).isEqualTo(ctx.signals());
         verify(proposer).propose(ctx);
         verify(registrar).registerDeliberation(eq("deliberation"), eq(ctx), any(DeliberationResult.class));
     }
@@ -222,7 +220,7 @@ class DeliberationServiceTest {
         DeliberationDecision d = service.deliberate(ctx);
 
         // context should remain the same instance (no exhaustion injection)
-        assertThat(d.context()).isSameAs(ctx);
+        assertThat(d.signals()).isEqualTo(ctx.signals());
 
         // result should be the fallback, not null
         assertThat(d.result()).isSameAs(fallback);

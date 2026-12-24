@@ -16,10 +16,10 @@ import org.springframework.stereotype.Component;
  * elsewhere. They were deleted rather than kept as capability-shaped decoration:
  *
  * <ul>
- *   <li>{@code fingerprint-repeat} → {@code REPETITION_DETECTED}, which {@code EvolutionAgent}
+ *   <li>{@code fingerprint-repeat} → {@code REPETITION_DETECTED}, which {@code CandidateCoordinator}
  *       emits from three sites that see the fingerprint firsthand;</li>
  *   <li>{@code thrash} (evaluation state flipped while stagnating) → {@code LOW_CONFIDENCE}, also
- *       emitted by {@code EvaluationAgent} and the interpretation parser. Replay found the flip
+ *       emitted by {@code EvaluationCoordinator} and the interpretation parser. Replay found the flip
  *       itself is common (3410 across 11503 decisions in 233/237 runs), so the rule was unreachable
  *       through its stagnation conjunct, not through rarity;</li>
  *   <li>{@code focus-drift} → {@code LOW_CONFIDENCE}, same owners.</li>

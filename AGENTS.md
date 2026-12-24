@@ -43,7 +43,7 @@ Autobuilder is an **autonomous self-improvement loop**: it reads a target projec
 
 ### Control Loop
 
-`AutobuilderService` (scheduled; `autobuilder.scheduler.inter-cycle-delay-ms` between cycles) → `CycleExecutor.runCycle()` → `ExecutionEngine.runCycle()` → the `ExecutionStrategy` (default `AdaptiveExecutionStrategy`)
+`AutobuilderService` (scheduled; `autobuilder.scheduler.inter-cycle-delay-ms` between cycles) → `CycleExecutor.runCycle()` → `CycleSteps` → `ExecutionEngine` → the `ExecutionStrategy` (default `AdaptiveExecutionStrategy`)
 
 Each cycle:
 1. **Deliberation** — `DeliberationService` derives a `DeliberationMode` and signal adjustments (rule-based, no LLM call)
@@ -63,14 +63,14 @@ The cycle ends when `context.merged()` is true or all signals decay below `SIGNA
 
 ### Agents (roles)
 
-Each agent implements `ExecutionAgent` and lives under `agent.<role>`:
+A step is carried out by the `StepCoordinator` of the capability it names; the four live under `roles.<role>`:
 
 | Role | Class | Responsibility |
 |---|---|---|
-| `planner` | `PlannerAgent` | Decomposes the current goal into ordered subgoals via LLM |
-| `evolution` | `EvolutionAgent` | Proposes file mutations (`FileMutation`) toward the current subgoal |
-| `evaluation` | `EvaluationAgent` | Scores the mutation (LLM + heuristics), sets `MutationAcceptanceState` |
-| `merge` | `MergeAgent` | Applies accepted mutations to the filesystem and records them in the graph |
+| `planner` | `PlanningCoordinator` | Decomposes the current goal into ordered subgoals via LLM |
+| `evolution` | `CandidateCoordinator` | Proposes file mutations (`FileMutation`) toward the current subgoal |
+| `evaluation` | `EvaluationCoordinator` | Scores the mutation (LLM + heuristics), sets `MutationAcceptanceState` |
+| `merge` | `IntegrationCoordinator` | Applies accepted mutations to the filesystem and records them in the graph |
 | `analysis` | `AnalysisAgent` | Analyzes project structure and problems, can propose new executable subgoals |
 
 Each agent has a corresponding **protocol contract** (`protocol.<role>.*ProtocolContract` — prompt builder) and **response parser** (`*ResponseParser`). LLM calls go through `LLMAgentProtocolInvoker` → `LLMClient` (OpenAI REST). Planner and analysis prompts carry `SystemCapabilityManifest`, built from the switches of the checks that are on. On a retry the evolution agent may first ask one question of its run (`core.investigate`: `LogConsultation` → `LogInvestigator`, which probes the run's logs and the current project files step by step).

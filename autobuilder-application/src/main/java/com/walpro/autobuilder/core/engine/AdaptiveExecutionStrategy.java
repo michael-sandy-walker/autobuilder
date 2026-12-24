@@ -1,17 +1,16 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.ParticipationWindow;
-import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.Signals;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +18,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,10 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.walpro.autobuilder.run.ExecutionAgent;
 /**
- * The default {@link ExecutionStrategy} (T4-MF): the selection the loop has always run, moved here unchanged from
- * the engine so another strategy can take its place.
+ * The default {@link ExecutionStrategy} (T4-MF): chooses by what is asked for and what has helped lately.
  *
  * <p>T4-BZ-4: explicit selection pass (the Q-a rule, checked 27/28 against the frozen-state
  * library before it was built):
@@ -62,6 +58,11 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     private static final List<String> PIPELINE_ORDER =
             List.of("planner", "evolution", "evaluation", "merge");
 
+    /** (b) The requests addressed to each capability. */
+    private static final Map<String, Set<SignalType>> ATTENTION = Map.of(
+            "planner", BasicSignals.PLANNER_SIGNALS, "evolution", BasicSignals.EVOLUTION_SIGNALS,
+            "evaluation", BasicSignals.EVALUATION_SIGNALS, "merge", BasicSignals.MERGE_SIGNALS);
+
     private final DeliberationService deliberationService;
     private final DeliberationExecutionGate deliberationGate;
     private final ExecutionEligibilityExplainer executionEligibilityExplainer;
@@ -72,11 +73,6 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
-    /** T1-DT: optional — only present when {@code autobuilder.build.enabled=true}. */
-    @Setter
-    @Autowired(required = false)
-    private BuildBlockGate buildBlockGate;
-
     /** T4-J Phase 2: optional tuning-store hook for the re-grant decay-equivalent (see below). */
     @Setter
     @Autowired(required = false)
@@ -84,145 +80,105 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
 
     /** Requests and windows age every cycle, also one that ran nothing; only a cycle that ran can have been idle. */
     @Override
-    public CycleContextData endCycle(CycleContextData context, boolean ran) {
-        CycleContextData aged = signalAging.age(context);
-        return ran ? signalAging.replanWhenIdle(aged) : aged;
+    public Signals endCycle(StrategyView cycle, boolean ran) {
+        Signals aged = signalAging.age(cycle);
+        return ran ? signalAging.replanWhenIdle(cycle.with(aged)) : aged;
     }
 
+    /** Deliberates once; its proposals and result open the cycle. */
     @Override
-    public CycleContextData runCycle(CycleContextData context, ExecutionEngine roles) {
-        // T1-DL: skip deliberation entirely if a halt signal is already present
-        if (DerivedFacts.goalExhausted(context) || DerivedFacts.systemPaused(context)) {
-            log.info("Skipping deliberation: halt signal already present in context (GOAL_EXHAUSTED/SYSTEM_PAUSED).");
-            return context;
+    public CyclePlan begin(StrategyView cycle, Set<String> capabilities) {
+        DeliberationDecision decision = deliberationService.deliberate(cycle);
+        return new Selection(new CyclePlan.Opening(withProposals(decision.signals(), decision.result()), decision.result()),
+                capabilities);
+    }
+
+    /** One cycle's selection: ranked once, then walked down, then once more for what was not eligible at first. */
+    private final class Selection implements CyclePlan {
+        private final Opening opening;
+        private final Set<String> capabilities;
+        private final DeliberationMode mode;
+
+        /** Null until the first step is asked for. */
+        private List<String> order;
+        private final Map<String, Double> rankValues = new LinkedHashMap<>();
+        /** Not eligible when their turn came; they get another once earlier steps have changed the cycle. */
+        private final Set<String> blocked = new HashSet<>();
+        private int first;
+        private int second;
+
+        Selection(Opening opening, Set<String> capabilities) {
+            this.opening = opening;
+            this.capabilities = capabilities;
+            this.mode = opening.deliberation() != null ? opening.deliberation().mode() : DeliberationMode.UNDIRECTED;
         }
 
-        // 0) Pass-header: Deliberate once per pass and apply proposed signals
-        DeliberationDecision dd = deliberationService.deliberate(context);
-        context = dd.context();
-        DeliberationResult dr = dd.result();
-        context = applyProposals(context, dr);
-        context = context.withDeliberationResult(dr);
-
-        DeliberationMode mode = dr != null ? dr.mode() : DeliberationMode.UNDIRECTED;
-
-        // guards "one execution per role per cycle"
-        final Set<String> executedRoles = new HashSet<>();
-        // roles skipped by canExecute=false in the fitness-ranked pass; eligible for a second-pass re-check
-        final Set<String> blockedByCanExecute = new HashSet<>();
-
-        if (shouldEndCycle(context)) return context;
-
-        // T1-DT: while the build is broken, guarantee a BUILD_FIX subgoal exists before agent
-        // ranking so evolution/merge against it become eligible in the same cycle. Without this,
-        // the gate would block every role and the cycle would end with no progress.
-        if (buildBlockGate != null) {
-            buildBlockGate.ensureBuildFixSubgoalExists(context);
-            // T2-EF: redirect on a defect dominating the run's residual probe failures across
-            // subgoals — independent of the post-merge build-broken gate above (the channel
-            // T1-EC made dead), driven by RecurringDefectTracker on the live pre-merge channel.
-            buildBlockGate.ensureRecurringDefectRedirection(context);
+        @Override
+        public Opening opening() {
+            return opening;
         }
 
-        // 1) Selection ordering per the Q-a rule
-        List<ExecutionAgent> eligibleByMode = roles.agents().stream()
-                .filter(a -> deliberationGate.allows(mode, a.role()))
-                .toList();
-
-        if (eligibleByMode.isEmpty()) {
-            log.info("DeliberationMode={} → no eligible roles. Ending pass.", mode);
-            return context;
-        }
-
-        final CycleContextData snapshot = context;
-
-        List<ExecutionAgent> order = eligibleByMode.stream()
-                .sorted(selectionComparator(snapshot))
-                .toList();
-
-        log.debug("Selection order this pass: {}", order.stream().map(ExecutionAgent::role).toList());
-
-        // Positional rank value (n..1, descending): agent_fitness_ranked keeps its shape (I9)
-        // while the breakdown carries the rule's actual ordering keys.
-        Map<String, Double> rankValues = new LinkedHashMap<>();
-        for (int i = 0; i < order.size(); i++) {
-            rankValues.put(order.get(i).role(), (double) (order.size() - i));
-        }
-
-        if (behaviourLogger != null) {
-            List<BehaviourEvent.AgentRanking> rankings = new ArrayList<>();
-            for (ExecutionAgent a : order) {
-                rankings.add(new BehaviourEvent.AgentRanking(a.role(),
-                        rankValues.get(a.role()), selectionBreakdown(a, snapshot)));
-            }
-            behaviourLogger.agentFitnessRanked(snapshot.cycleName(), rankings);
-            // T4-BO: the causality-preserving snapshot for signal->action correlation — taken
-            // HERE, before any agent in this pass executes, so a signal that changes as a side
-            // effect of running an agent can never be misread as having "caused" that agent.
-            behaviourLogger.signalSnapshot(snapshot.cycleName(), extractSignalSnapshot(snapshot));
-        }
-
-        // 2) Execute in selection order; progress re-grants the role's window, no-progress shrinks it
-        for (ExecutionAgent agent : order) {
-            if (shouldEndCycle(context)) {
-                break;
-            }
-            String role = agent.role();
-            if (!executedRoles.add(role)) {
-                log.debug("Skipping role={} (already executed this cycle)", role);
-                if (behaviourLogger != null) behaviourLogger.agentSkipped(context.cycleName(), role, "already_executed_this_cycle");
-                continue;
-            }
-
-            if (!executionEligibilityExplainer.canExecute(agent.role(), context)) {
-                String reason = "can_execute_false";
-                if (behaviourLogger != null) {
-                    // T1-DT: surface build_blocked specifically so the trace explains why feature
-                    // work was skipped while the build was red.
-                    List<String> blockers = executionEligibilityExplainer.explainBlockers(agent.role(), context);
-                    if (blockers.contains("build_blocked")) {
-                        reason = "build_blocked";
-                    }
-                    behaviourLogger.agentSkipped(context.cycleName(), role, reason);
+        @Override
+        public Step next(StrategyView cycle) {
+            if (shouldEndCycle(cycle)) return new Step.EndCycle("merged or halted");
+            if (order == null) {
+                rank(cycle);
+                if (order.isEmpty()) {
+                    log.info("DeliberationMode={} → no eligible roles. Ending pass.", mode);
+                    return new Step.EndCycle("no capability in mode " + mode);
                 }
-                blockedByCanExecute.add(role);
-                continue;
             }
-
-            log.info("Executing coordinator (role={})", role);
-            if (behaviourLogger != null) behaviourLogger.agentSelected(context.cycleName(), role,
-                    rankValues.getOrDefault(role, 0.0));
-            CycleContextData before = context;
-            context = roles.run(agent, context);
-
-            context = hasProgressed(before, context)
-                    ? regrantWindow(context, role)
-                    : context.shrinkWindow(role);
+            while (first < order.size()) {
+                String role = order.get(first++);
+                if (!executionEligibilityExplainer.canExecute(role, cycle)) {
+                    if (behaviourLogger != null) {
+                        // T1-DT: build_blocked by its name, so the trace says why feature work waited on a red build.
+                        List<String> blockers = executionEligibilityExplainer.explainBlockers(role, cycle);
+                        behaviourLogger.agentSkipped(cycle.cycleName(), role,
+                                blockers.contains("build_blocked") ? "build_blocked" : "can_execute_false");
+                    }
+                    blocked.add(role);
+                    continue;
+                }
+                log.info("Next step: {}", role);
+                if (behaviourLogger != null) behaviourLogger.agentSelected(cycle.cycleName(), role, rankValues.getOrDefault(role, 0.0));
+                return new Step.Use(role);
+            }
+            // T1-DK: in the same order, so a dependency shows itself in the cycle's state and is not hard-wired.
+            while (second < order.size()) {
+                String role = order.get(second++);
+                if (!blocked.contains(role) || !executionEligibilityExplainer.canExecute(role, cycle)) continue;
+                log.info("Second-pass: role={} now eligible after earlier agents updated context", role);
+                if (behaviourLogger != null) behaviourLogger.agentSelected(cycle.cycleName(), role, 0.0);
+                return new Step.Use(role);
+            }
+            return new Step.EndCycle("every capability had its turn");
         }
 
-        // T1-DK: second-pass re-check — any role blocked by canExecute=false in the fitness-ranked
-        // pass gets another chance now that earlier agents have updated the context. Preserves the
-        // original selection order so the dependency is discovered from context state, not hard-wired.
-        for (ExecutionAgent agent : order) {
-            if (shouldEndCycle(context)) break;
-            String role = agent.role();
-            if (!blockedByCanExecute.contains(role)) continue;
-            if (!executionEligibilityExplainer.canExecute(role, context)) continue;
-
-            log.info("Second-pass: role={} now eligible after earlier agents updated context", role);
-            if (behaviourLogger != null) behaviourLogger.agentSelected(context.cycleName(), role, 0.0);
-            CycleContextData before = context;
-            context = roles.run(agent, context);
-            context = hasProgressed(before, context)
-                    ? regrantWindow(context, role)
-                    : context.shrinkWindow(role);
+        /** Progress re-grants the role's window, no progress shrinks it. */
+        @Override
+        public Signals observe(String role, StrategyView before, StrategyView after) {
+            return hasProgressed(before, after) ? after.signals().grant(regrant(role)) : after.signals().shrink(role);
         }
 
-        return context;
+        private void rank(StrategyView cycle) {
+            order = capabilities.stream().filter(role -> deliberationGate.allows(mode, role))
+                    .sorted(selectionComparator(cycle)).toList();
+            if (order.isEmpty()) return;
+            log.debug("Selection order this pass: {}", order);
+            // Positional rank value (n..1, descending): agent_fitness_ranked keeps its shape (I9)
+            // while the breakdown carries the rule's actual ordering keys.
+            for (int i = 0; i < order.size(); i++) rankValues.put(order.get(i), (double) (order.size() - i));
+            if (behaviourLogger == null) return;
+            behaviourLogger.agentFitnessRanked(cycle.cycleName(), order.stream().map(role ->
+                    new BehaviourEvent.AgentRanking(role, rankValues.get(role), selectionBreakdown(role, cycle))).toList());
+            // T4-BO: taken before any step, so a signal a step changes is never read as what caused the step.
+            behaviourLogger.signalSnapshot(cycle.cycleName(), SignalReadout.of(cycle).snapshot());
+        }
     }
 
     /** Simple notion of "progress": any change in the carriers the selection layer reads. */
-    private boolean hasProgressed(CycleContextData before, CycleContextData after) {
+    private boolean hasProgressed(StrategyView before, StrategyView after) {
         if (!before.requests().open().equals(after.requests().open())) return true;
         return !before.windows().active().equals(after.windows().active());
     }
@@ -232,16 +188,16 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     // (c) window boost > (d) base priority > (e) pipeline-order tie-break.
     // ------------------------------------------------------------------
 
-    private Comparator<ExecutionAgent> selectionComparator(CycleContextData ctx) {
+    private Comparator<String> selectionComparator(StrategyView ctx) {
         return Comparator
-                .comparingInt((ExecutionAgent a) -> constraintRank(a.role(), ctx)).reversed()
+                .comparingInt((String role) -> constraintRank(role, ctx)).reversed()
                 .thenComparing(Comparator.comparingDouble(
-                        (ExecutionAgent a) -> requestUrgencyFor(a, ctx)).reversed())
+                        (String role) -> requestUrgencyFor(role, ctx)).reversed())
                 .thenComparing(Comparator.comparingDouble(
-                        (ExecutionAgent a) -> ctx.windowBoost(a.role())).reversed())
+                        (String role) -> ctx.windowBoost(role)).reversed())
                 .thenComparing(Comparator.comparingDouble(
-                        (ExecutionAgent a) -> safePriority(a, ctx)).reversed())
-                .thenComparing(a -> pipelineIndex(a.role()));
+                        AdaptiveExecutionStrategy::basePriority).reversed())
+                .thenComparing(AdaptiveExecutionStrategy::pipelineIndex);
     }
 
     /**
@@ -250,7 +206,7 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
      * among the candidates (T1-DU: a stale strong ROLE_PLANNER window must not outrank the
      * build-fix work) — formerly the signed buildBrokenAdjustment fitness term.
      */
-    private static int constraintRank(String role, CycleContextData ctx) {
+    private static int constraintRank(String role, StrategyView ctx) {
         if (ctx == null || !DerivedFacts.buildBroken(ctx)) return 0;
         return switch (role == null ? "" : role.toLowerCase()) {
             case "planner", "evaluation" -> -1;
@@ -259,12 +215,10 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     }
 
     /** (b) Max urgency over open requests addressed to the role (attention set ∩ channel kinds). */
-    private static double requestUrgencyFor(ExecutionAgent agent, CycleContextData ctx) {
+    private static double requestUrgencyFor(String role, StrategyView ctx) {
         if (ctx == null) return 0.0;
-        Set<SignalType> supported = agent.getSupportedSignals();
-        if (supported == null || supported.isEmpty()) return 0.0;
         double max = 0.0;
-        for (SignalType t : supported) {
+        for (SignalType t : ATTENTION.getOrDefault(role, Set.of())) {
             if (!BasicSignals.REQUEST_CHANNEL_KINDS.contains(t)) continue;
             max = Math.max(max, ctx.requestUrgency(t));
         }
@@ -277,18 +231,25 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     }
 
     /** The rule's ordering keys, verbatim, so the behaviour trace shows why a role won (I9). */
-    private Map<String, Double> selectionBreakdown(ExecutionAgent agent, CycleContextData ctx) {
+    private Map<String, Double> selectionBreakdown(String role, StrategyView ctx) {
         Map<String, Double> out = new LinkedHashMap<>();
-        out.put("constraint", (double) constraintRank(agent.role(), ctx));
-        out.put("urgency", requestUrgencyFor(agent, ctx));
-        out.put("window", ctx.windowBoost(agent.role()));
-        out.put("priority", safePriority(agent, ctx));
-        out.put("pipeline", (double) pipelineIndex(agent.role()));
+        out.put("constraint", (double) constraintRank(role, ctx));
+        out.put("urgency", requestUrgencyFor(role, ctx));
+        out.put("window", ctx.windowBoost(role));
+        out.put("priority", basePriority(role));
+        out.put("pipeline", (double) pipelineIndex(role));
         return out;
     }
 
-    private double safePriority(ExecutionAgent a, CycleContextData ctx) {
-        try { return a.priority(ctx); } catch (Throwable t) { return 0.0; }
+    /** (d) What comes first when nothing else speaks: the later in the pipeline, the sooner finished work lands. */
+    private static double basePriority(String role) {
+        return switch (role) {
+            case "planner" -> 1.0;
+            case "evaluation" -> 2.0;
+            case "evolution" -> 3.0;
+            case "merge" -> 4.0;
+            default -> 0.0;
+        };
     }
 
     /**
@@ -296,49 +257,33 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
      * reinforcement), age reset, validity re-derived from the decay-equivalent — the T4-J
      * tuning hook survives on the same parameter name until T4-BZ-5 re-points it.
      */
-    private CycleContextData regrantWindow(CycleContextData ctx, String role) {
+    private ParticipationWindow regrant(String role) {
         double decayEquivalent = tuningParameterStore != null
                 ? tuningParameterStore.get("signal-decay.reinforce-default", 0.05)
                 : 0.05;
-        return ctx.grantWindow(ParticipationWindow.of(role, SUCCESS_REGRANT_BOOST, decayEquivalent, "reinforce"));
+        return ParticipationWindow.of(role, SUCCESS_REGRANT_BOOST, decayEquivalent, "reinforce");
     }
 
-    private CycleContextData applyProposals(CycleContextData ctx, DeliberationResult dr) {
-        if (ctx == null || dr == null) {
-            return ctx;
-        }
-        CycleContextData out = ctx;
-        // T4-BZ-3: request-family proposals ride the typed carrier and enqueue on the channel.
-        if (dr.proposedRequests() != null) {
-            for (com.walpro.autobuilder.run.ChannelRequest r : dr.proposedRequests()) {
-                if (r != null) out = out.issueRequest(r);
-            }
-        }
-        // T4-BZ-4: role-participation proposals grant windows.
-        if (dr.proposedWindows() != null) {
-            for (ParticipationWindow w : dr.proposedWindows()) {
-                if (w != null) out = out.grantWindow(w);
-            }
-        }
+    /** T4-BZ-3/4: what a deliberation proposes: requests are opened, participation is granted. */
+    private static Signals withProposals(Signals signals, DeliberationResult result) {
+        Signals out = signals;
+        if (result == null) return out;
+        if (result.proposedRequests() != null) for (var request : result.proposedRequests()) out = out.issue(request);
+        if (result.proposedWindows() != null) for (var window : result.proposedWindows()) out = out.grant(window);
         return out;
-    }
-
-    private Map<String, Double> extractSignalSnapshot(CycleContextData ctx) {
-        // T4-BZ-1: the snapshot payload renders through the readout surface.
-        return SignalReadout.of(ctx).snapshot();
     }
 
     /**
      * T4-AI-3: named cycle-termination reasons. MERGED keeps its historical semantics (a merge
      * ends the cycle immediately). HALT_SIGNAL_PRESENT is the mid-cycle extension of the T1-DL
-     * cycle-start check: producers like PlannerAgent's empty-backlog-injection-limit raise
+     * cycle-start check: producers like PlanningCoordinator's empty-backlog-injection-limit raise
      * GOAL_EXHAUSTED/SYSTEM_PAUSED DURING the cycle, and the remaining agents previously kept
      * executing against a tree the producer had just declared halted — the halt was honored one
      * cycle late.
      */
     enum CycleTerminationReason { NONE, MERGED, HALT_SIGNAL_PRESENT }
 
-    private CycleTerminationReason terminationReason(CycleContextData ctx) {
+    private CycleTerminationReason terminationReason(StrategyView ctx) {
         if (ctx == null) return CycleTerminationReason.NONE;
         if (ctx.merged()) return CycleTerminationReason.MERGED;
         // Same predicate as the cycle-start T1-DL check, now honored mid-cycle too.
@@ -348,7 +293,7 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
         return CycleTerminationReason.NONE;
     }
 
-    private boolean shouldEndCycle(CycleContextData ctx) {
+    private boolean shouldEndCycle(StrategyView ctx) {
         CycleTerminationReason reason = terminationReason(ctx);
         if (reason == CycleTerminationReason.NONE) return false;
         if (reason == CycleTerminationReason.HALT_SIGNAL_PRESENT) {

@@ -946,7 +946,7 @@ class RunCycleTest {
 
     @Test
     void t1ee_staleNoOpSignal_doesNotPromoteWrongSubgoal() {
-        // T1-EE regression: EvolutionAgent emits EVOLUTION_NOOP for sg-A. Evaluation then
+        // T1-EE regression: CandidateCoordinator emits EVOLUTION_NOOP for sg-A. Evaluation then
         // promotes sg-A to FULFILLED mid-cycle, advancing the pointer to sg-B.
         // RunCoordinator must NOT promote sg-B via the #NoDiff bypass.
         ChannelRequest staleNoOp = ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", null)

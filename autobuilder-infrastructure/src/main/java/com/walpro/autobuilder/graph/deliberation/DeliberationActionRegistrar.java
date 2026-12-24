@@ -6,7 +6,7 @@ import com.walpro.autobuilder.graph.core.GraphActions;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.DeliberationResult;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 
 import lombok.RequiredArgsConstructor;
@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 public class DeliberationActionRegistrar {
     private final AgentGraphService agentGraphService;
 
-    public void registerDeliberation(String agentId, CycleContextData context, DeliberationResult result) {
+    public void registerDeliberation(String agentId, StrategyView context, DeliberationResult result) {
         if (context == null || result == null) {
             return;
         }

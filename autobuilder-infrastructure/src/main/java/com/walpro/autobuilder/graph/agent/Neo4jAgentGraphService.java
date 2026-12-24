@@ -305,7 +305,7 @@ public class Neo4jAgentGraphService implements AgentGraphService {
     }
 
     @HistoryRead(span = HistorySpan.KEY_OWNER, use = HistoryUse.BINDING,
-            note = "EvolutionAgent reads the subgoal's last verdict. Deliberately spans the runs of the goal's lineage (2026-07-26): a resumed run must see that its subgoal's last attempt was rejected, and scoping it to the run would remove that safeguard.")
+            note = "CandidateCoordinator reads the subgoal's last verdict. Deliberately spans the runs of the goal's lineage (2026-07-26): a resumed run must see that its subgoal's last attempt was rejected, and scoping it to the run would remove that safeguard.")
     @Override
     public String findLatestEvaluationStatusForSubgoal(String subGoalId) {
         return neo4jClient.query("""

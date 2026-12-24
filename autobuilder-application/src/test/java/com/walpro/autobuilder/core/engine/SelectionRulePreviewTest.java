@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.run.DeliberationResult;
@@ -72,7 +73,7 @@ class SelectionRulePreviewTest {
             "merge", BasicSignals.ROLE_MERGE
     );
 
-    /** ExecutionAgent default priorities. */
+    /** StepCoordinator default priorities. */
     private static final Map<String, Double> BASE_PRIORITY = Map.of(
             "planner", 1.0, "evaluation", 2.0, "evolution", 3.0, "merge", 4.0);
 

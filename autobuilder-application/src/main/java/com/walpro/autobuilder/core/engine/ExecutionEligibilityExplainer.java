@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import com.walpro.autobuilder.core.build.BuildBlockGate;
+import com.walpro.autobuilder.core.build.BuildBlock;
 import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalView;
@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.run.DerivedFacts;
 
 @Slf4j
@@ -35,9 +35,9 @@ public class ExecutionEligibilityExplainer {
     /** T1-DT: optional — only present when {@code autobuilder.build.enabled=true}. */
     @Setter
     @Autowired(required = false)
-    private BuildBlockGate buildBlockGate;
+    private BuildBlock buildBlock;
 
-    public List<String> explainBlockers(String role, CycleContextData ctx) {
+    public List<String> explainBlockers(String role, StrategyView ctx) {
         List<String> blockers = new ArrayList<>();
         if (ctx == null) {
             blockers.add("context is null");
@@ -48,8 +48,8 @@ public class ExecutionEligibilityExplainer {
         // roles (planner if no BUILD_FIX subgoal active; evolution/merge only
         // when current subgoal is BUILD_FIX) are eligible. Pre-empts all role-specific gating
         // below to ensure the system cannot advance feature work on a broken build.
-        if (buildBlockGate != null && buildBlockGate.isActive(ctx)
-                && !buildBlockGate.isEligible(role, ctx)) {
+        if (buildBlock != null && buildBlock.isActive(ctx)
+                && !buildBlock.isEligible(role, ctx)) {
             blockers.add("build_blocked");
             return blockers;
         }
@@ -115,7 +115,7 @@ public class ExecutionEligibilityExplainer {
                     //   - subgoal has no defined criteria → preserve the original block (T2-CD path).
                     //   - all defined criteria are banked → skip re-evaluation (fast path).
                     //   - criteria unbanked but retries < cap → allow re-evaluation.
-                    //   - criteria unbanked and retries >= cap → block; EvaluationAgent has emitted
+                    //   - criteria unbanked and retries >= cap → block; EvaluationCoordinator has emitted
                     //     REPLAN_REQUESTED so the planner can re-decompose.
                     String sgId = ctx.currentSubGoalId();
                     boolean hasCriteriaDefined = sgId != null && hasCriteria(goalTree.getGoalById(sgId));
@@ -240,11 +240,11 @@ public class ExecutionEligibilityExplainer {
         }
     }
 
-    public boolean canExecute(String role, CycleContextData ctx) {
+    public boolean canExecute(String role, StrategyView ctx) {
         return explainBlockers(role, ctx).isEmpty();
     }
 
-    public boolean needsInitialRootDecomposition(CycleContextData ctx) {
+    public boolean needsInitialRootDecomposition(StrategyView ctx) {
         if (ctx == null) return false;
 
         String goalId = ctx.currentGoalId();

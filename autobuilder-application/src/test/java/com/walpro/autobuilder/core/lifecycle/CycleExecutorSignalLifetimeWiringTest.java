@@ -11,7 +11,7 @@ import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
@@ -57,7 +57,7 @@ class CycleExecutorSignalLifetimeWiringTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        ExecutionEngine adaptiveExecutionEngine = mock(ExecutionEngine.class);
+        CycleSteps adaptiveExecutionEngine = mock(CycleSteps.class);
         SubGoalFulfillmentHeuristic subGoalFulfillmentHeuristic = mock(SubGoalFulfillmentHeuristic.class);
         InterpretationService interpretationService = mock(InterpretationService.class);
         CycleScoreRecorder cycleScoreRecorder = mock(CycleScoreRecorder.class);

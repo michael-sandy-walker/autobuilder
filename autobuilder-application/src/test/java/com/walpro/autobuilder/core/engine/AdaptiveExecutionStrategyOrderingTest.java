@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
@@ -19,13 +21,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 class AdaptiveExecutionStrategyOrderingTest {
 
     @Test
     void runCycle_ordersAgentsBySignalFitness_evolutionPlanner() {
         List<String> executionOrder = new ArrayList<>();
-        ExecutionEngine engine = newEngine(executionOrder);
+        CycleSteps engine = newEngine(executionOrder);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -41,7 +43,7 @@ class AdaptiveExecutionStrategyOrderingTest {
     @Test
     void runCycle_ordersAgentsBySignalFitness_plannerEvolution() {
         List<String> executionOrder = new ArrayList<>();
-        ExecutionEngine engine = newEngine(executionOrder);
+        CycleSteps engine = newEngine(executionOrder);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -54,14 +56,14 @@ class AdaptiveExecutionStrategyOrderingTest {
         assertThat(executionOrder).containsExactly("planner", "evolution");
     }
 
-    private static ExecutionEngine newEngine(List<String> executionOrder) {
-        ExecutionAgent evolutionAgent = newExecutionAgent(
+    private static CycleSteps newEngine(List<String> executionOrder) {
+        StepCoordinator evolutionAgent = newExecutionAgent(
                 "evolution",
                 Set.of(BasicSignals.ROLE_EVOLUTION),
                 executionOrder
         );
 
-        ExecutionAgent plannerAgent = newExecutionAgent(
+        StepCoordinator plannerAgent = newExecutionAgent(
                 "planner",
                 Set.of(BasicSignals.ROLE_PLANNER),
                 executionOrder
@@ -74,34 +76,28 @@ class AdaptiveExecutionStrategyOrderingTest {
         when(executionEligibilityExplainer.canExecute(any(), any())).thenReturn(true);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(
-                        inv.getArgument(0),
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(),
                         DeliberationResult.noop("test")
                 ));
 
-        return new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
+        return CycleStepsOf.strategy(List.of(evolutionAgent, plannerAgent),
                 new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
     }
 
-    private static ExecutionAgent newExecutionAgent(
+    private static StepCoordinator newExecutionAgent(
             String name,
             Set<SignalType> supportedSignals,
             List<String> executionOrder
     ) {
-        return new ExecutionAgent() {
-            @Override public String name() { return name; }
-            @Override public String role() { return name; }
+        return new StepCoordinator() {
+            @Override public String capability() { return name; }
 
             @Override
-            public CycleContextData execute(CycleContextData ctx) {
+            public CycleContextData carryOut(CycleContextData ctx) {
                 executionOrder.add(name);
                 return ctx;
             }
 
-            @Override
-            public Set<SignalType> getSupportedSignals() {
-                return supportedSignals;
-            }
         };
     }
 
@@ -109,36 +105,26 @@ class AdaptiveExecutionStrategyOrderingTest {
     void runCycle_whenAgentMerges_cycleEndsAndLaterRolesDoNotExecute() {
         List<String> executionOrder = new ArrayList<>();
 
-        ExecutionAgent evolutionAgent = new ExecutionAgent() {
-            @Override public String name() { return "evolution"; }
-            @Override public String role() { return "evolution"; }
+        StepCoordinator evolutionAgent = new StepCoordinator() {
+            @Override public String capability() { return "evolution"; }
 
             @Override
-            public CycleContextData execute(CycleContextData ctx) {
+            public CycleContextData carryOut(CycleContextData ctx) {
                 executionOrder.add("evolution");
                 return ctx.withMerged(true); // shouldEndCycle => true
             }
 
-            @Override
-            public Set<SignalType> getSupportedSignals() {
-                return Set.of(BasicSignals.ROLE_EVOLUTION);
-            }
         };
 
-        ExecutionAgent plannerAgent = new ExecutionAgent() {
-            @Override public String name() { return "planner"; }
-            @Override public String role() { return "planner"; }
+        StepCoordinator plannerAgent = new StepCoordinator() {
+            @Override public String capability() { return "planner"; }
 
             @Override
-            public CycleContextData execute(CycleContextData ctx) {
+            public CycleContextData carryOut(CycleContextData ctx) {
                 executionOrder.add("planner");
                 return ctx;
             }
 
-            @Override
-            public Set<SignalType> getSupportedSignals() {
-                return Set.of(BasicSignals.ROLE_PLANNER);
-            }
         };
 
         DeliberationService deliberationService = mock(DeliberationService.class);
@@ -148,9 +134,9 @@ class AdaptiveExecutionStrategyOrderingTest {
         when(executionEligibilityExplainer.canExecute(any(), any())).thenReturn(true);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), DeliberationResult.noop("test")));
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evolutionAgent, plannerAgent),
                 new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
@@ -165,7 +151,7 @@ class AdaptiveExecutionStrategyOrderingTest {
         assertThat(executionOrder).containsExactly("evolution");
     }
 
-    /** T4-AI-3: a halt signal raised DURING the cycle (PlannerAgent's empty-backlog-injection-
+    /** T4-AI-3: a halt signal raised DURING the cycle (PlanningCoordinator's empty-backlog-injection-
      *  limit raises GOAL_EXHAUSTED+SYSTEM_PAUSED mid-cycle) ends the cycle immediately — the
      *  remaining agents previously kept executing against a tree the producer had declared
      *  halted, honoring the halt one cycle late. */
@@ -174,28 +160,23 @@ class AdaptiveExecutionStrategyOrderingTest {
         List<String> executionOrder = new ArrayList<>();
 
         // planner raises GOAL_EXHAUSTED during its own execution
-        ExecutionAgent haltingPlanner = new ExecutionAgent() {
-            @Override public String name() { return "halting-planner"; }
-            @Override public String role() { return "planner"; }
-            @Override public Set<com.walpro.autobuilder.run.SignalType> getSupportedSignals() {
-                return Set.of(BasicSignals.ROLE_PLANNER);
-            }
-            @Override public double priority(CycleContextData ctx) { return 0.0; }
-            @Override public CycleContextData execute(CycleContextData ctx) {
+        StepCoordinator haltingPlanner = new StepCoordinator() {
+            @Override public String capability() { return "planner"; }
+            @Override public CycleContextData carryOut(CycleContextData ctx) {
                 executionOrder.add("planner");
                 return ctx.withGoalExhaustedReason("empty-backlog-injection-limit");
             }
         };
-        ExecutionAgent evolutionAgent = newExecutionAgent("evolution", Set.of(BasicSignals.ROLE_EVOLUTION), executionOrder);
+        StepCoordinator evolutionAgent = newExecutionAgent("evolution", Set.of(BasicSignals.ROLE_EVOLUTION), executionOrder);
 
         DeliberationService deliberationService = mock(DeliberationService.class);
         ExecutionEligibilityExplainer executionEligibilityExplainer = mock(ExecutionEligibilityExplainer.class);
         when(executionEligibilityExplainer.canExecute(any(), any())).thenReturn(true);
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0),
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(),
                         com.walpro.autobuilder.run.DeliberationResult.noop("test")));
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(haltingPlanner, evolutionAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(haltingPlanner, evolutionAgent),
                 new AdaptiveExecutionStrategy(deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()

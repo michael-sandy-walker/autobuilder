@@ -165,7 +165,7 @@ public record CycleContextData(
         boolean stagnationCircuitBreakerActive,
 
         // T2-AJ: file count from the most recently accepted (merged) mutation.
-        // Set by MergeAgent after a successful merge; carried forward by ContextLineageTracker.
+        // Set by IntegrationCoordinator after a successful merge; carried forward by ContextLineageTracker.
         // Used by ScoreRegressionHeuristic to widen tolerance for multi-file mutations.
         int lastAcceptedMutationFileCount,
 
@@ -177,7 +177,7 @@ public record CycleContextData(
 
         // T2-AT: tracks how many consecutive cycles each heuristic has fired at CRITICAL confidence
         // on the current subgoal. Keyed by heuristic name; reset when subgoal changes.
-        // Updated by EvaluationAgent after each negotiation; carried forward by ContextLineageTracker.
+        // Updated by EvaluationCoordinator after each negotiation; carried forward by ContextLineageTracker.
         Map<String, Integer> criticalHeuristicStreaks,
 
         // T2-AT: human-readable warning strings derived from criticalHeuristicStreaks when a
@@ -202,7 +202,7 @@ public record CycleContextData(
 
         // T3-AZ: per-criterion pass/fail lines parsed from the CriteriaCheck: block in the evaluator response.
         // Each entry is "[N] ✓ <criterion>" or "[N] ✗ <criterion> — <reason>".
-        // Set by EvaluationAgent after LLM response is parsed; used by SubGoalFulfillmentHeuristic (T3-BA)
+        // Set by EvaluationCoordinator after LLM response is parsed; used by SubGoalFulfillmentHeuristic (T3-BA)
         // to veto FULFILLED when any criterion is unmet.
         List<String> criteriaAssessments,
 
@@ -214,7 +214,7 @@ public record CycleContextData(
 
         // T2-BL: criteria pass count as of the end of the previous evaluation cycle.
         // Used by GoalExhaustionDetector to detect active criteria progress and suppress
-        // Rules A and D when the count is increasing. Updated by EvaluationAgent after
+        // Rules A and D when the count is increasing. Updated by EvaluationCoordinator after
         // each cumulativeCriteriaStatus merge. Reset to 0 when currentSubGoalId changes.
         int lastCriteriaPassCount,
 
@@ -235,46 +235,46 @@ public record CycleContextData(
         String planRationale,
 
         // T3-BR: number of times the evaluator has re-run on a repeated evolution fingerprint
-        // (without the fingerprint changing) for the current subgoal. Incremented by EvaluationAgent
+        // (without the fingerprint changing) for the current subgoal. Incremented by EvaluationCoordinator
         // on each same-fingerprint run; reset to 0 by ContextLineageTracker when fingerprint or
         // subgoal changes. When the cap is reached, ExecutionEligibilityExplainer blocks further
-        // evaluation and EvaluationAgent emits REPLAN_REQUESTED.
+        // evaluation and EvaluationCoordinator emits REPLAN_REQUESTED.
         int evaluatorRepeatRetries,
 
-        // T4-AN-1: outcome of the post-merge compile gate. Set by MergeAgent when the build
+        // T4-AN-1: outcome of the post-merge compile gate. Set by IntegrationCoordinator when the build
         // executor is enabled (autobuilder.build.enabled=true). Carried forward across cycles
         // by ContextLineageTracker — represents the latest known compilation state of the
         // target codebase, not a cycle-scoped fact. Surfaced in the evaluation prompt as a
         // --- BUILD RESULT --- block.
         BuildOutcome buildOutcome,
 
-        // T4-BD: outcome of the most recent compile probe (set by EvaluationAgent / MergeAgent
+        // T4-BD: outcome of the most recent compile probe (set by EvaluationCoordinator / IntegrationCoordinator
         // when CompileProbeService runs). Carried forward by ContextLineageTracker. Replaces the
-        // "Compile probe failed:\n<stderr>" magic-string prefix that EvaluationAgent previously
+        // "Compile probe failed:\n<stderr>" magic-string prefix that EvaluationCoordinator previously
         // baked into EvaluationOutcome.feedbackMessage. Read by EvolutionProtocolContract's
         // missing-symbol extractors and by BuildResultPromptBlock when buildOutcome is absent
         // or clean (the probe ran but the post-merge build hasn't, e.g. the evaluator rejected).
         BuildOutcome lastProbeOutcome,
 
         // T1-DQ: number of consecutive cycles in which a build-config mutation was accepted under
-        // COMPILE_ERROR context. Incremented by MergeAgent after each such merge; reset to 0 when
+        // COMPILE_ERROR context. Incremented by IntegrationCoordinator after each such merge; reset to 0 when
         // COMPILE_OK is observed or when the subgoal changes. T5-BL 2026-09-24: its readers (the
         // build-fix escalator and acceptance heuristic) are deleted, unreachable since the
         // pre-merge probe; the field stays only because checkpoints serialise this record.
         int consecutiveBuildFixAttempts,
 
-        // T1-DW: pre-merge snapshot for the current cycle. Set by MergeAgent immediately before
+        // T1-DW: pre-merge snapshot for the current cycle. Set by IntegrationCoordinator immediately before
         // writing merged files; used to restore the previous state when the post-merge build gate
         // returns COMPILE_ERROR. Null between cycles (not carried forward by ContextLineageTracker).
         MergeRollbackPoint lastRollbackPoint,
 
-        // T1-DX: set true by MergeAgent on the rollback path so CycleExecutor's downstream
+        // T1-DX: set true by IntegrationCoordinator on the rollback path so CycleExecutor's downstream
         // closure helpers (applyEvaluationProgressIfPresent, applyCompletion) skip — without
         // this guard, mutationState=ACCEPTED + score≥threshold promotes the subgoal to
         // FULFILLED on phantom progress because rollback only undoes the filesystem.
         boolean rolledBackThisCycle,
 
-        // T1-DX: forward signal carried exactly one cycle after rollback. Populated by MergeAgent;
+        // T1-DX: forward signal carried exactly one cycle after rollback. Populated by IntegrationCoordinator;
         // cleared by ContextLineageTracker after the next cycle's evolution runs. Rendered as a
         // --- LAST CYCLE ROLLED BACK --- block in the next cycle's evolution and planner prompts
         // so the LLM has a structural reason to vary its approach.
@@ -299,7 +299,7 @@ public record CycleContextData(
         // again. Reset on subgoal change and on a promotion that is allowed to proceed.
         int noDiffRefusalStreak,
 
-        // T4-BA: per-cycle flag — true on the cycle whose MergeAgent guard rejected a
+        // T4-BA: per-cycle flag — true on the cycle whose IntegrationCoordinator guard rejected a
         // package-fragmenting mutation. Mirrors rolledBackThisCycle: never carried forward;
         // ContextLineageTracker uses it to gate the single-cycle TTL on packageFragmentation.
         boolean packageFragmentationThisCycle,
@@ -342,7 +342,7 @@ public record CycleContextData(
         Map<String, String> skippedProposalMatches,
 
         // T2-DT: structured author-error diagnostics from the most recent rolled-back compile
-        // probe, paired with the originating subgoal id. Populated by EvaluationAgent after
+        // probe, paired with the originating subgoal id. Populated by EvaluationCoordinator after
         // BlockerExtractor classification; consumed by CompileDiagnosticPromptBlock in the next
         // cycle's evolution prompt for the same subgoal. Cleared by ContextLineageTracker on
         // merge or subgoal change so stale diagnostics never contaminate a fresh attempt.
@@ -366,7 +366,7 @@ public record CycleContextData(
         // halt reason is sticky; the REST resume paths clear it where they cleared the signal.
         String goalExhaustedReason,
 
-        // T4-BZ-2: per-cycle flag set by EvolutionAgent.updateFingerprint when this cycle's
+        // T4-BZ-2: per-cycle flag set by CandidateCoordinator.updateFingerprint when this cycle's
         // evolution produced a different fingerprint than the previous attempt (formerly the
         // stored EVOLUTION_FINGERPRINT_CHANGED signal, whose multi-cycle decay lingering was
         // accidental). Never carried forward.
@@ -374,7 +374,7 @@ public record CycleContextData(
 
         // T4-BZ-2: evolution wrote files that no merge has landed yet — the carrier behind
         // DerivedFacts.evolutionOccurred (formerly the stored EVOLUTION_OCCURRED signal). Set by
-        // EvolutionAgent when a mutation writes files; carried forward by ContextLineageTracker
+        // CandidateCoordinator when a mutation writes files; carried forward by ContextLineageTracker
         // and cleared on merge or subgoal change (the same edge that resets the evolution
         // fingerprints). NOT set by no-change/#NoDiff attempts — the fingerprint alone is not
         // this fact (fingerprints are computed for no-op outcomes too, for repetition tracking).
@@ -402,7 +402,7 @@ public record CycleContextData(
         // settable only via REST). A plain boolean. (T5-BU: RESTAGE_SUPPRESS went with the restage.)
         boolean steeringSuppressed
 
-) {
+) implements StrategyView {
     public CycleContextData {
         if (injectorFixes == null) {
             injectorFixes = List.of();
@@ -423,16 +423,9 @@ public record CycleContextData(
     // twin outright would collapse a recorded 3.0 role strength to the fresh grant's boost.
     // ------------------------------------------------------------------
 
-    public boolean hasWindow(String role) {
-        return windows.hasActive(role);
-    }
-
-    public boolean hasWindowAtLeast(String role, double minBoost) {
-        return windows.hasActive(role) && windows.boost(role) >= minBoost;
-    }
-
-    public double windowBoost(String role) {
-        return windows.boost(role);
+    @Override
+    public CycleContextData with(Signals signals) {
+        return withRequests(signals.requests()).withWindows(signals.windows());
     }
 
     public CycleContextData grantWindow(ParticipationWindow window) {
@@ -454,18 +447,6 @@ public record CycleContextData(
     // T4-BZ-3/5: unified request reads/writes on the sole carrier (the migration bridge and
     // the stored twin left with the store).
     // ------------------------------------------------------------------
-
-    public boolean hasOpenRequest(SignalType kind) {
-        return requests.hasOpen(kind);
-    }
-
-    public boolean hasStrongRequest(SignalType kind, double minUrgency) {
-        return requests.hasOpen(kind) && requests.urgency(kind) >= minUrgency;
-    }
-
-    public double requestUrgency(SignalType kind) {
-        return requests.urgency(kind);
-    }
 
     public ChannelRequest peekRequest(SignalType kind) {
         return requests.peek(kind);

@@ -52,11 +52,9 @@ class BuiltInCapabilitiesTest {
         kernel.open("root", "Keep a ledger");
     }
 
-    @Test
-    void allAreRegisteredCertifiedAndActive_eachWithItsOwnExecutorAndItsVerificationNamed() throws Exception {
-        var model = mock(ModelPort.class);
-        var invoker = mock(LLMAgentProtocolInvoker.class);
-        List<Capability<?, ?>> builtIns = List.of(
+    /** Every capability this build brings itself. */
+    static List<Capability<?, ?>> all(ModelPort model, LLMAgentProtocolInvoker invoker) {
+        return List.of(
                 new BuiltInPlanner(model, invoker, mock(SystemCapabilityManifest.class)),
                 new BuiltInEvolution(model, invoker, mock(PackageConsolidationService.class), new PromptTokenBudget()),
                 new BuiltInEvaluator(model, invoker), new BuiltInMerger(model), new BuiltInInterpreter(model, invoker),
@@ -74,6 +72,13 @@ class BuiltInCapabilitiesTest {
                 new com.walpro.autobuilder.analysis.coverage.BuiltInCoverageReviewer(model),
                 new com.walpro.autobuilder.goal.BuiltInInputComparison(model),
                 new com.walpro.autobuilder.goal.BuiltInStillDone(model));
+    }
+
+    @Test
+    void allAreRegisteredCertifiedAndActive_eachWithItsOwnExecutorAndItsVerificationNamed() throws Exception {
+        var model = mock(ModelPort.class);
+        var invoker = mock(LLMAgentProtocolInvoker.class);
+        List<Capability<?, ?>> builtIns = all(model, invoker);
 
         new BuiltInCapabilities(kernel, builtIns).install();
 
@@ -144,7 +149,7 @@ class BuiltInCapabilitiesTest {
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(
                     new CapabilityReference(new CapabilityId("test", "planner"), new CapabilityVersion(version)),
-                    "Test planner", Set.of(AgentCapability.role("planner")), Set.of(), Set.of(CONTRACT), Set.of(),
+                    "Test planner", Set.of(CapabilityTypes.ofCycle("planner")), Set.of(), Set.of(CONTRACT), Set.of(),
                     Optional.of(VerificationProcedure.CONTRACT_TEST));
         }
 

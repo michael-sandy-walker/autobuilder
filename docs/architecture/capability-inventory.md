@@ -33,6 +33,36 @@ What is not a capability:
 A model call that is only the last resort behind a deterministic path belongs to that path; it is not a capability of
 its own.
 
+## The catalogue since T4-ME (2026-12-24)
+
+What the journal holds as Autobuilder's own when a project is opened. `CapabilityCatalogueTest` keeps this table true. The
+sections below are the survey of 2026-12-22 that led here, with the names of that day.
+
+| In the journal | Contract | Built-in | Asked by |
+|---|---|---|---|
+| `planner` | `PlanningCapability` | `BuiltInPlanner` | `PlannerHost`, for `PlanningCoordinator` |
+| `evolution` | `CandidateCapability` | `BuiltInEvolution` | `CandidateCoordinator`, through the journal's provider path |
+| `evaluation` | `EvaluationCapability` | `BuiltInEvaluator` | `EvaluationHost`, for `EvaluationCoordinator` |
+| `merge` | `MergeCapability` | `BuiltInMerger` | `MergeHost`, for `IntegrationCoordinator` |
+| `interpretation` | `InterpretationCapability` | `BuiltInInterpreter` | `InterpretationHost` |
+| `verification` | `VerificationCapability` | `BuiltInVerifier` | `TreeCompiler`, `PackageGate`, `TestRunGate`, `BootGate` |
+| `criteria-judgement` | `CriteriaJudgementCapability` | `BuiltInCriteriaJudge` | `CriteriaVerificationService` |
+| `criteria-grounding` | `CriteriaGroundingCapability` | `BuiltInCriteriaGrounder` | `CriteriaGroundingService` |
+| `scope-review` | `ScopeReviewCapability` | `BuiltInScopeReviewer` | `DefaultSubgoalScopeGuard` |
+| `goal-equivalence` | `GoalEquivalenceCapability` | `BuiltInGoalEquivalence` | `GoalAdoptionService` |
+| `investigation` | `InvestigationCapability` | `BuiltInInvestigator` | `LogInvestigator` |
+| `diagnosis` | `DiagnosisCapability` | `BuiltInDiagnostician` | `TerminalAgent` |
+| `test-writing` | `TestWritingCapability` | `BuiltInTestWriter` | `DerivedTests` |
+| `trial-implementation` | `TrialImplementationCapability` | `BuiltInTrialImplementer` | `DerivedTests` |
+| `test-review` | `TestReviewCapability` | `BuiltInTestReviewer` | `DerivedTests` |
+| `specification-reading` | `SpecificationReadingCapability` | `BuiltInSpecificationReader` | `SeedObligationsGenerator` |
+| `coverage-review` | `CoverageReviewCapability` | `BuiltInCoverageReviewer` | `CoverageRetrospectiveService` |
+| `input-comparison` | `InputComparisonCapability` | `BuiltInInputComparison` | `InputComparison` |
+| `still-done` | `StillDoneCapability` | `BuiltInStillDone` | `StillDoneCheck` |
+
+Evolution has a second provider, `ReasoningEvolution`. The four coordinators of section 4 carry a cycle's steps out
+(`CycleSteps`); the capabilities of section 2 wait for the tickets named there.
+
 ## 1. Capabilities the run uses
 
 "Contract" says whether a typed contract exists in `capability/api`. "Rate" is model calls per cycle.

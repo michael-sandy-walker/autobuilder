@@ -172,7 +172,7 @@ public class Neo4jScoreHistoryService implements ScoreHistoryService {
     }
 
     @HistoryRead(span = HistorySpan.RUN, use = HistoryUse.BINDING,
-            note = "The baseline a regression is measured from (DeterministicScoreHeuristic, EvaluationAgent's fallback baseline). A previous run's last score describes a different tree, so it is this run's only.")
+            note = "The baseline a regression is measured from (DeterministicScoreHeuristic, EvaluationCoordinator's fallback baseline). A previous run's last score describes a different tree, so it is this run's only.")
     @Override
     public Optional<Double> getLastGlobalScore() {
         // return "previous" if available (2nd latest), to mimic typical "lastScore" semantics

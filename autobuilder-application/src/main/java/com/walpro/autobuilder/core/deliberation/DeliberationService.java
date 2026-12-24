@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.walpro.autobuilder.analysis.exhaustion.ExhaustionReport;
 import com.walpro.autobuilder.analysis.exhaustion.GoalExhaustionDetector;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.deliberation.DeliberationActionRegistrar;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -38,14 +38,14 @@ public class DeliberationService {
 
     private static final String DELIBERATION_AGENT_ID = "deliberation";
 
-    public DeliberationDecision deliberate(CycleContextData context) {
+    public DeliberationDecision deliberate(StrategyView context) {
         if (context == null) {
             DeliberationResult r = DeliberationResult.noop("Context is null.");
             return new DeliberationDecision(null, r);
         }
 
         // Step A: detect exhaustion (generic) and materialize it as a signal in the returned context
-        CycleContextData updated = applyGoalExhaustionSignal(context);
+        StrategyView updated = applyGoalExhaustionSignal(context);
 
         // Step B: propose deliberation based on the updated state
         DeliberationResult proposed = proposer.propose(updated);
@@ -77,10 +77,10 @@ public class DeliberationService {
             behaviourLogger.deliberationOutcome(updated.cycleName(), modeName, proposedSignals, rationale);
         }
 
-        return new DeliberationDecision(updated, validated);
+        return new DeliberationDecision(updated.signals(), validated);
     }
 
-    private CycleContextData applyGoalExhaustionSignal(CycleContextData context) {
+    private StrategyView applyGoalExhaustionSignal(StrategyView context) {
         // T1-AK: only detect subgoal exhaustion when a real (non-root) subgoal is active.
         // currentSubGoalId can equal currentGoalId when no decomposition has happened;
         // in that case the system is at root level and exhaustion is not recoverable here.
@@ -114,12 +114,12 @@ public class DeliberationService {
         }
 
         double strength = Math.max(0.55, Math.min(1.0, report.confidence()));
-        return context.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+        return context.with(context.signals().issue(com.walpro.autobuilder.run.ChannelRequest.of(
                 BasicSignals.SUBGOAL_EXHAUSTED, strength, "GoalExhaustionDetector",
-                com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, 0.05)));
+                com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, 0.05))));
     }
 
-    private DeliberationResult enrichWithExhaustionObservations(CycleContextData ctx, DeliberationResult proposed) {
+    private DeliberationResult enrichWithExhaustionObservations(StrategyView ctx, DeliberationResult proposed) {
         if (proposed == null) return null;
 
         // only add observations if the signal is present (means detector triggered this cycle)

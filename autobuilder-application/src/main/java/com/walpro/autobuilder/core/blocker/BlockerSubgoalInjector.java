@@ -28,7 +28,7 @@ import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T5-K: deterministic blocker-subgoal lifecycle — inject, query, and clean up subgoals
  * that represent hard blockers (e.g. compile failures) requiring a dedicated fix cycle.
- * Extracted from {@code MergeAgent} so T1-DT can also call injection outside the merge phase.
+ * Extracted from {@code IntegrationCoordinator} so T1-DT can also call injection outside the merge phase.
  */
 @Slf4j
 @Component

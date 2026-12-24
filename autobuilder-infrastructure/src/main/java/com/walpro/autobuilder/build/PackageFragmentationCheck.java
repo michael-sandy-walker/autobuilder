@@ -21,7 +21,7 @@ import java.util.Optional;
  *
  * <p>Used from {@link CompileProbeService#probe} (the single write-time gate — covers the normal
  * evolution path and the deferred-mutation re-stage path transitively) and from
- * {@code MergeAgent} as defence-in-depth for code paths that
+ * {@code IntegrationCoordinator} as defence-in-depth for code paths that
  * bypass the probe (probe disabled, future writers).
  *
  * <p>Idempotent and side-effect-free — does no writes, takes the proposed file map and a base

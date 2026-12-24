@@ -100,7 +100,7 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.evaluation.fileContentBudgetChars` | A per-file CHARACTER budget for the evaluation prompt, replacing a 150-line cap that was in practice a 4000-character one. | `40000` | `40000` | `BuiltInTestWriter`, `BuiltInTrialImplementer`, `EvaluationHost` |
-| `autobuilder.evaluation.relay-evaluator-diagnosis` | Off: the relay carries the negotiated message only, as before option C. | `true` |  | `EvaluationAgent` |
+| `autobuilder.evaluation.relay-evaluator-diagnosis` | Off: the relay carries the negotiated message only, as before option C. | `true` |  | `EvaluationCoordinator` |
 
 ## `autobuilder.evolution`
 

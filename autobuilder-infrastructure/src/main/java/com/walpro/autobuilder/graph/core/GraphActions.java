@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.graph.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 
 import java.time.Instant;
@@ -20,7 +20,7 @@ public final class GraphActions {
     private GraphActions() {}
 
     /** The goal an action targets: the current subgoal when there is one, else the root. */
-    public static String activeGoalId(CycleContextData ctx) {
+    public static String activeGoalId(StrategyView ctx) {
         return ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank()
                 ? ctx.currentSubGoalId()
                 : ctx.currentGoalId();
@@ -28,7 +28,7 @@ public final class GraphActions {
 
     /** Registers one action of {@code type} in {@code state} for this cycle; returns its id. */
     public static String register(AgentGraphService graph, String type, String state, String agentId,
-                                  CycleContextData ctx) {
+                                  StrategyView ctx) {
         String actionId = UUID.randomUUID().toString();
         graph.registerAction(new ActionEntity(
                 actionId,
@@ -45,7 +45,7 @@ public final class GraphActions {
     }
 
     /** The attempt / cycle / goal / subgoal fields a payload starts with, in that order. */
-    public static Map<String, Object> basePayload(CycleContextData ctx) {
+    public static Map<String, Object> basePayload(StrategyView ctx) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("attemptId", ctx.lastAttemptId());
         payload.put("cycleId", ctx.cycleName());

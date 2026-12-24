@@ -3,6 +3,7 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.capability.api.Capability;
+import com.walpro.autobuilder.capability.api.StillDoneCapability;
 import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.port.ChatResponse;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,21 @@ class StillDoneCheckTest {
         assertThat(answering("It is probably still there.").stillDone(SCOPE, "Frame", null, "o", Map.of()).verdict())
                 .isEqualTo(StillDoneCheck.StillDone.UNKNOWN);
         assertThat(answering("").stillDone(SCOPE, "Frame", null, "o", Map.of()).verdict()).isEqualTo(StillDoneCheck.StillDone.UNKNOWN);
+    }
+
+    /** T4-ME: another judge's answer counts as given; a place named for something that is gone is none. */
+    @Test
+    void anotherJudgesAnswerCounts() {
+        var judge = mock(StillDoneCapability.class);
+        when(judge.descriptor()).thenReturn(new BuiltInStillDone(mock(LLMClient.class)).descriptor());
+        when(judge.execute(any(), any())).thenReturn(
+                new CapabilityResult.Success<>(new StillDoneCapability.Judged(true, "a/Canvas.java", "drawn there"), List.of(), Map.of()),
+                new CapabilityResult.Success<>(new StillDoneCapability.Judged(false, "a/Canvas.java", "never reached"), List.of(), Map.of()));
+        var check = new StillDoneCheck(judge, CapabilityRunner.unrecorded());
+        assertThat(check.stillDone(SCOPE, "Frame", "Use it", "o", Map.of()))
+                .isEqualTo(new StillDoneCheck.StillDoneVerdict(StillDoneCheck.StillDone.DONE, "a/Canvas.java", "drawn there"));
+        assertThat(check.stillDone(SCOPE, "Frame", "Use it", "o", Map.of()))
+                .isEqualTo(new StillDoneCheck.StillDoneVerdict(StillDoneCheck.StillDone.GONE, null, "never reached"));
     }
 
     /** T4-ME: a closure rests on it, so it is asked as an attempt; withdrawn, it is no answer. */

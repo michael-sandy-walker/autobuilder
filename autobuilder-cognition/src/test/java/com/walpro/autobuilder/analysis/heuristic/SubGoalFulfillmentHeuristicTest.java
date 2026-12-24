@@ -206,7 +206,7 @@ class SubGoalFulfillmentHeuristicTest {
                 .withCurrentSubGoalCriteria(List.of("criterion one", "criterion two"))
                 .withCriteriaAssessments(List.of("[1] ✓ criterion one", "[2] ✓ criterion two"))
                 .withCumulativeCriteriaStatus(cumulative);
-        // cumulative says index 2 = false; current cycle ✓ should NOT flip it (that's EvaluationAgent's job)
+        // cumulative says index 2 = false; current cycle ✓ should NOT flip it (that's EvaluationCoordinator's job)
         var result = heuristic.decide(ctx);
         assertThat(result.fulfilled()).isFalse();
     }

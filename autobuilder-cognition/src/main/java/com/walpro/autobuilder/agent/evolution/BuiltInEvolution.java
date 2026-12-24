@@ -142,7 +142,7 @@ public class BuiltInEvolution implements CandidateCapability {
         );
 
         if (!response.success()) {
-            log.warn("EvolutionAgent received invalid LLM response. Reason: {}. Content:\n{}",
+            log.warn("Evolution: the model's reply is invalid. Reason: {}. Content:\n{}",
                     response.failureReason(), response.rawContent() != null ? response.rawContent() : "[null]");
             return success(new Unusable(response.failureReason(), response.rawContent()));
         }

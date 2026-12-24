@@ -4,7 +4,7 @@
 rejection-streak length on the same subgoal (divergence fires after failures)."""
 import re, sys, glob, os, collections, json
 CYC = re.compile(r'CycleLoggingService - CYCLE (\S+) goal=\S+ sub=(\S+) prog=(\S+) mut=(\S+) result=(\S+)')
-EVO = re.compile(r'EvolutionAgent - (Recombination|Evolution) produced')
+EVO = re.compile(r'(?:EvolutionAgent|CandidateCoordinator) - (Recombination|Evolution) produced')
 TRIG = [('regressing', 'divergence requested due to'), ('stagnation', 'divergent evolution due to STAGNATION')]
 rows = []
 for log in sys.argv[1:]:

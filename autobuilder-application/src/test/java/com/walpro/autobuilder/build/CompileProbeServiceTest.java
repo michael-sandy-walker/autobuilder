@@ -41,7 +41,7 @@ import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * The compile probe, in its disposable workspace. T1-EO: an accepted candidate's injector fixes are
  * staged into the {@code mutations/<cycleId>/} dir that actually holds the LLM mutations they
- * augment -- otherwise MergeAgent re-reads the LLM's pre-injector variant and clobbers the fix.
+ * augment -- otherwise IntegrationCoordinator re-reads the LLM's pre-injector variant and clobbers the fix.
  */
 class CompileProbeServiceTest {
 

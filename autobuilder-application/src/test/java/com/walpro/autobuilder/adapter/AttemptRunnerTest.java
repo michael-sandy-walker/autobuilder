@@ -167,7 +167,7 @@ class AttemptRunnerTest {
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(
                     new CapabilityReference(new CapabilityId("test", name), new CapabilityVersion(version)), "Scripted " + name,
-                    Set.of(AgentCapability.role(name)), Set.of(), Set.of(contract), Set.of(),
+                    Set.of(CapabilityTypes.ofCycle(name)), Set.of(), Set.of(contract), Set.of(),
                     Optional.of(VerificationProcedure.CONTRACT_TEST));
         }
 

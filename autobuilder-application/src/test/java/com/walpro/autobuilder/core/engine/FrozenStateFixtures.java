@@ -131,7 +131,7 @@ public final class FrozenStateFixtures {
         {
             CycleContextData stagnating = express(midRunBase()
                     .withEvaluationOutcome(new EvaluationOutcome(0.5, null, GoalProgressState.STAGNATING, null, null)),
-                    Signal.of(BasicSignals.STAGNATION, 1.0, 0.0, "EvaluationAgent"));
+                    Signal.of(BasicSignals.STAGNATION, 1.0, 0.0, "EvaluationCoordinator"));
             out.add(new FrozenState("canon: stagnating", stagnating, StubbedServices.defaults(), null));
             out.add(new FrozenState("canon: stagnating-diverging",
                     express(stagnating, Signal.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, 0.10, "AutobuilderService")),
@@ -156,12 +156,12 @@ public final class FrozenStateFixtures {
         {
             CycleContextData ctx = express(midRunBase(),
                     Signal.of(BasicSignals.PLANNING_THROTTLED, 0.9, 0.10, "goal-backlog-cap"),
-                    Signal.of(BasicSignals.REPLAN_REQUESTED, 0.5, 0.10, "EvaluationAgent"));
+                    Signal.of(BasicSignals.REPLAN_REQUESTED, 0.5, 0.10, "EvaluationCoordinator"));
             out.add(new FrozenState("canon: planner-throttled", ctx, StubbedServices.defaults(), null));
             // The override re-issues REPLAN_REQUESTED 1.2: the channel RAISES 0.5 + 1.2 = 1.7 —
             // exactly the stored map's reinforce merge the original fixture produced.
             out.add(new FrozenState("canon: planner-throttle-overridden",
-                    express(ctx, Signal.of(BasicSignals.REPLAN_REQUESTED, 1.2, 0.10, "EvaluationAgent")),
+                    express(ctx, Signal.of(BasicSignals.REPLAN_REQUESTED, 1.2, 0.10, "EvaluationCoordinator")),
                     StubbedServices.defaults(), null));
         }
 

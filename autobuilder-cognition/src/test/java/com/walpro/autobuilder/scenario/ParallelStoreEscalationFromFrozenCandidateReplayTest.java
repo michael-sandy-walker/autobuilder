@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the heuristic's original enumerated vocabulary in the field (run 4b, 2026-07-03).
  *
  * <p>Out of scope here: the three-cycle streak and the injection. Those are cycle-sequence
- * behaviour and live in {@code EvaluationAgentStructuralEscalationTest}; a frozen tree is one
+ * behaviour and live in {@code EvaluationCoordinatorStructuralEscalationTest}; a frozen tree is one
  * cycle's input and cannot express a sequence.
  */
 class ParallelStoreEscalationFromFrozenCandidateReplayTest {

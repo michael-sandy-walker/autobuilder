@@ -36,7 +36,7 @@ import com.walpro.autobuilder.build.CompileProbeWorkspace;
  * <p>The sibling relocation hook already reads from disk for exactly this reason, and its javadoc
  * names this repair as something that changes files the snapshot lacks.
  *
- * <p>T4-DR moved the repair out of {@code MergeAgent} into {@link StructuralTreeRepair} so the
+ * <p>T4-DR moved the repair out of {@code IntegrationCoordinator} into {@link StructuralTreeRepair} so the
  * start-of-run pass could call the same code; this test moved with its subject. The behaviour it
  * pins is unchanged — which tree the repair reads.
  */

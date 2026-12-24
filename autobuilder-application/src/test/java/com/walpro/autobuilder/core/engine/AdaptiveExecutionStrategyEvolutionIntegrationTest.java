@@ -1,13 +1,15 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
-import com.walpro.autobuilder.roles.evaluation.EvaluationAgent;
+import com.walpro.autobuilder.roles.evaluation.EvaluationCoordinator;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
 import com.walpro.autobuilder.agent.evaluation.EvaluationHost;
 import com.walpro.autobuilder.agent.evaluation.ParsedEvaluation;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
+import com.walpro.autobuilder.roles.evolution.CandidateCoordinator;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
@@ -52,7 +54,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.walpro.autobuilder.run.evaluation.InterpretationResult;
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 /**
  * Integration-ish test for AdaptiveExecutionStrategy using agents.
  */
@@ -103,7 +105,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
     @Test
     void runCycle_executesEvolutionAndevaluationAdapters_andUpdatesContext() throws Exception {
         // --- real execution agents (the whole point of the refactor) -----------------
-        EvolutionAgent evoExecAgent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
+        CandidateCoordinator evoExecAgent = new CandidateCoordinator(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -118,7 +120,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
-        var evalExecAgent = new EvaluationAgent(
+        var evalExecAgent = new EvaluationCoordinator(
                 evaluationHost,
                 scoringService,
                 evaluationInterpreter,
@@ -131,7 +133,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent, evalExecAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evoExecAgent, evalExecAgent),
                 new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         // --- context ---------------------------------------------------------------
@@ -197,8 +199,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
 
         // --- deliberation ----------------------------------------------------------
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(
-                        inv.getArgument(0),
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(),
                         DeliberationResult.noop("test")
                 ));
 
@@ -226,7 +227,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
 
     @Test
     void runCycle_whenEvolutionBlockedByEligibility_doesNotExecuteEvolutionEvenIfRoleSignalPresent() throws Exception {
-        EvolutionAgent evoExecAgent = spy(new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
+        CandidateCoordinator evoExecAgent = spy(new CandidateCoordinator(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -236,7 +237,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         ));
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evoExecAgent),
                 new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData context = CycleContextData.builder()
@@ -247,22 +248,22 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.0, "test"));
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), DeliberationResult.noop("test")));
 
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(false);
 
         engine.runCycle(context);
 
-        verify(evoExecAgent, never()).execute(any());
+        verify(evoExecAgent, never()).carryOut(any());
     }
 
     // T1-DI: once evolution+evaluation produce ACCEPTED within a cycle's fitness-ranked pass,
-    // the updated context (mutationState=ACCEPTED) must be visible to MergeAgent later in the
+    // the updated context (mutationState=ACCEPTED) must be visible to IntegrationCoordinator later in the
     // SAME pass, so merge can execute in the same cycle rather than waiting a cycle.
 
     @Test
     void runCycle_evolutionThenEvaluationAccepted_mergeAgentExecutesInSameFitnessRankedPass() throws Exception {
-        EvolutionAgent evoAgent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
+        CandidateCoordinator evoAgent = new CandidateCoordinator(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -275,7 +276,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
-        EvaluationAgent evalAgent = new EvaluationAgent(
+        EvaluationCoordinator evalAgent = new EvaluationCoordinator(
                 evaluationHost,
                 scoringService,
                 evaluationInterpreter,
@@ -288,12 +289,12 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
-        ExecutionAgent mergeAgent = mock(ExecutionAgent.class);
-        when(mergeAgent.role()).thenReturn("merge");
-        when(mergeAgent.execute(any())).thenAnswer(inv ->
+        StepCoordinator mergeAgent = mock(StepCoordinator.class);
+        when(mergeAgent.capability()).thenReturn("merge");
+        when(mergeAgent.carryOut(any())).thenAnswer(inv ->
                 inv.<CycleContextData>getArgument(0).withMerged(true));
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent, mergeAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evoAgent, evalAgent, mergeAgent),
                 new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         ProjectDiffResult diff = new ProjectDiffResult(null, Map.of("src/App.java", "changed"), Set.of());
@@ -336,18 +337,18 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenReturn(interp);
 
         when(deliberationService.deliberate(any()))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), DeliberationResult.noop("test")));
 
         // evolution + evaluation always executable; merge eligible after ACCEPTED context propagates
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(true);
         when(executionEligibilityExplainer.canExecute(eq("evaluation"), any())).thenReturn(true);
         when(executionEligibilityExplainer.canExecute(eq("merge"), argThat(
-                ctx -> ctx.mutationState() == MutationAcceptanceState.ACCEPTED)))
+                ctx -> ((CycleContextData) ctx).mutationState() == MutationAcceptanceState.ACCEPTED)))
                 .thenReturn(true);
 
         CycleContextData result = engine.runCycle(context);
 
-        verify(mergeAgent).execute(any());
+        verify(mergeAgent).carryOut(any());
         assertThat(result.merged()).isTrue();
     }
 
@@ -356,16 +357,16 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
     // ROLE_EVALUATION signal), blocked at ranking time, then unblocked when evolution runs.
     @Test
     void runCycle_agentBlockedByCanExecute_runsInSecondPassAfterContextIsUpdated() throws Exception {
-        ExecutionAgent evoAgent = mock(ExecutionAgent.class);
-        when(evoAgent.role()).thenReturn("evolution");
-        when(evoAgent.execute(any())).thenAnswer(inv ->
+        StepCoordinator evoAgent = mock(StepCoordinator.class);
+        when(evoAgent.capability()).thenReturn("evolution");
+        when(evoAgent.carryOut(any())).thenAnswer(inv ->
                 inv.<CycleContextData>getArgument(0).withEvolutionRanThisCycle(true));
 
-        ExecutionAgent evalAgent = mock(ExecutionAgent.class);
-        when(evalAgent.role()).thenReturn("evaluation");
-        when(evalAgent.execute(any())).thenAnswer(inv -> inv.getArgument(0));
+        StepCoordinator evalAgent = mock(StepCoordinator.class);
+        when(evalAgent.capability()).thenReturn("evaluation");
+        when(evalAgent.carryOut(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent),
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evoAgent, evalAgent),
                 new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         // ROLE_EVALUATION >> ROLE_EVOLUTION so evaluation always ranks first and gets blocked first.
@@ -378,7 +379,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.1, 0.05, "test"));
 
         when(deliberationService.deliberate(any()))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), DeliberationResult.noop("test")));
 
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(true);
         when(executionEligibilityExplainer.canExecute(eq("evaluation"), any()))
@@ -386,7 +387,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
 
         engine.runCycle(context);
 
-        verify(evoAgent).execute(any());
-        verify(evalAgent).execute(any());
+        verify(evoAgent).carryOut(any());
+        verify(evalAgent).carryOut(any());
     }
 }

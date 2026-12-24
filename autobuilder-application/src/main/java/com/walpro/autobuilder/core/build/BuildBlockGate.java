@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.build;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,7 +32,7 @@ import com.walpro.autobuilder.build.RecurringDefectTracker;
 @Component
 @ConditionalOnProperty(prefix = "autobuilder.build", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
-public class BuildBlockGate {
+public class BuildBlockGate implements BuildBlock {
 
     private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
@@ -54,7 +54,8 @@ public class BuildBlockGate {
      * since T1-DW restores {@code buildOutcome} to the previous OK value on rollback and
      * would otherwise hide the breakage from this gate).
      */
-    public boolean isActive(CycleContextData ctx) {
+    @Override
+    public boolean isActive(StrategyView ctx) {
         return effectiveBuildOutcome(ctx) != null;
     }
 
@@ -70,7 +71,7 @@ public class BuildBlockGate {
      * {@code ctx.buildOutcome()} (the evaluation prompt's BUILD RESULT block, the build-fix heuristic)
      * continue to see the real outcome.</p>
      */
-    private BuildOutcome effectiveBuildOutcome(CycleContextData ctx) {
+    private BuildOutcome effectiveBuildOutcome(StrategyView ctx) {
         if (ctx == null) return null;
         BuildOutcome current = ctx.buildOutcome();
         if (current != null && current.result() == BuildResult.COMPILE_ERROR) {
@@ -91,7 +92,8 @@ public class BuildBlockGate {
      * Does not perform any side-effecting injection — call {@link #ensureBuildFixSubgoalExists}
      * separately before agent ranking to guarantee a BUILD_FIX subgoal exists.
      */
-    public boolean isEligible(String role, CycleContextData ctx) {
+    @Override
+    public boolean isEligible(String role, StrategyView ctx) {
         if (role == null) return false;
         return switch (role.toLowerCase()) {
             case "planner" -> !blockerSubgoalInjector.hasActiveBuildFixSubgoal();
@@ -105,14 +107,14 @@ public class BuildBlockGate {
 
     /**
      * T1-DT: if no active BUILD_FIX subgoal exists while the build is broken, inject one now.
-     * Called by {@code AdaptiveExecutionStrategy} before agent ranking so at least one eligible
+     * Called before a strategy chooses, so at least one eligible
      * role (evolution/merge against the new BUILD_FIX subgoal) exists in the same cycle.
      * <p>
      * T1-DZ: source can be the real current {@code BuildOutcome.COMPILE_ERROR} OR a synthetic
      * outcome reconstructed from a {@code lastRollback} observation — see {@link #effectiveBuildOutcome}.
      * </p>
      */
-    public void ensureBuildFixSubgoalExists(CycleContextData ctx) {
+    public void ensureBuildFixSubgoalExists(StrategyView ctx) {
         BuildOutcome effective = effectiveBuildOutcome(ctx);
         if (effective == null) return;
         if (blockerSubgoalInjector.hasActiveBuildFixSubgoal()) return;
@@ -144,7 +146,7 @@ public class BuildBlockGate {
      * build-fix subgoal is already in flight — so the redirect (and its event) fires once per
      * dominant defect, not every cycle the dominance holds.
      */
-    public void ensureRecurringDefectRedirection(CycleContextData ctx) {
+    public void ensureRecurringDefectRedirection(StrategyView ctx) {
         if (ctx == null || recurringDefectTracker == null) return;
         if (ctx.sameFailureStreak() >= 2) return; // per-subgoal divergence already handles it
         if (blockerSubgoalInjector.hasActiveBuildFixSubgoal()) return; // a fix is already in flight
@@ -167,7 +169,7 @@ public class BuildBlockGate {
         }
     }
 
-    private boolean isCurrentSubgoalBuildFix(CycleContextData ctx) {
+    private boolean isCurrentSubgoalBuildFix(StrategyView ctx) {
         String subGoalId = ctx != null ? ctx.currentSubGoalId() : null;
         if (subGoalId == null || subGoalId.isBlank()) return false;
         GoalView current = goalTree.getCurrentSubGoal();

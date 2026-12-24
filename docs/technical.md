@@ -88,9 +88,13 @@ for a replan when cycles turn in place, `SignalAging`). `CycleCoordinator` check
 section 9. `ContextLineageTracker` decides which context fields survive into the next cycle and for
 how long.
 
-`ExecutionEngine` runs the cycle with the configured `ExecutionStrategy` (`autobuilder.engine.strategy`, default
-`adaptive`) and is the one place a role is run: only an agent of this run, through its capability contract, its
-model calls attributed to the role. The default, `AdaptiveExecutionStrategy`, is an explicit selection pass:
+`ExecutionEngine` drives the cycle: it asks the configured `ExecutionStrategy` (`autobuilder.engine.strategy`, default
+`adaptive`) for the next step, has it carried out, and shows the strategy what came of it, until the strategy ends the
+cycle. A step names a capability of the run. The strategy reads the cycle through a `StrategyView` and changes nothing
+itself; its own signals (open requests, participation windows) it hands back as a value. `CycleSteps` holds the cycle's
+context and is the one place a step is carried out, by the `StepCoordinator` of the capability named --
+`PlanningCoordinator`, `CandidateCoordinator` (evolution), `EvaluationCoordinator`, `IntegrationCoordinator` (merge) --
+with the model calls attributed to that capability. The default, `AdaptiveExecutionStrategy`, is an explicit selection pass:
 
 1. **Halt** -- a pause or a terminal fact ends the pass before it starts.
 2. **Candidates** -- `DeliberationService` decides which roles may run in this cycle (rule-based, no model call;
@@ -99,8 +103,8 @@ model calls attributed to the role. The default, `AdaptiveExecutionStrategy`, is
 3. **Ordering** -- the candidates are ordered by explicit constraint, the urgency of open requests addressed to the
    role, the role's participation window, and base priority; ties go by pipeline order
    (planner, evolution, evaluation, merge).
-4. **Execution** -- eligible agents run in that order until the cycle merges or none is left. An agent that a
-   previous agent made eligible gets a second pass in the same cycle. `ExecutionEligibilityExplainer` logs why
+4. **Steps** -- what is eligible is used in that order until the cycle merges or none is left. What an
+   earlier step made eligible gets a second pass in the same cycle. `ExecutionEligibilityExplainer` logs why
    each role ran or was skipped.
 
 ### Fenced kernel execution
@@ -109,7 +113,7 @@ model calls attributed to the role. The default, `AdaptiveExecutionStrategy`, is
 `output/` -- merges, repairs, imports -- goes through `KernelArtifactPublisher` (there is no other route). `GoalProgression` and `GoalSelection` still decide which goals to work on.
 Neo4j and GoalStack receive the committed goal status and are repaired from the journal on resume.
 
-The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
+When the strategy names evolution,
 `JournalCandidateCapabilities` can invoke an installed `CandidateCapability` instead of the legacy language
 model provider. A compatible version must be registered, independently certified and separately promoted.
 The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version`, or names a
@@ -162,10 +166,10 @@ is to run or inspect something has no file to change.
 
 | Role | Class | What it decides |
 |---|---|---|
-| planner | `PlannerAgent` | splits the goal into subgoals, each with acceptance criteria; replans on request |
-| evolution | `EvolutionAgent` (`EvolutionBriefing` builds the request, `BuiltInEvolution` answers it) | proposes the change for the current subgoal |
-| evaluation | `EvaluationAgent` | judges the proposed change against the subgoal's criteria, with the heuristics' vote |
-| merge | `MergeAgent` | applies an accepted change and records it |
+| planner | `PlanningCoordinator` | splits the goal into subgoals, each with acceptance criteria; replans on request |
+| evolution | `CandidateCoordinator` (`EvolutionBriefing` builds the request, `BuiltInEvolution` answers it) | proposes the change for the current subgoal |
+| evaluation | `EvaluationCoordinator` | judges the proposed change against the subgoal's criteria, with the heuristics' vote |
+| merge | `IntegrationCoordinator` | applies an accepted change and records it |
 | interpretation | `DefaultInterpretationAgent` (`InterpretationService`) | reads each cycle's outcome back into the context for the next cycle's prompts |
 
 Smaller model roles, each a single question with a structured answer:
@@ -293,7 +297,7 @@ A change passes these checks, cheapest first; each can stop it.
    does not compile is rolled back and rejected before any model judges it -- after the deterministic repairs of
    section 6 have had their one attempt. The rejection's diagnostics are classified (section 6) and carried into
    the next evolution prompt.
-5. **Evaluation** (`EvaluationAgent`). The model scores the change against the subgoal's criteria, shown the
+5. **Evaluation** (`EvaluationCoordinator`). The model scores the change against the subgoal's criteria, shown the
    project's own test run of exactly these files when the operator declared the suite an authority
    (`EvaluationTestEvidence`, `DeclaredTestSuite`).
 6. **The heuristics' vote** (`HeuristicNegotiator`). Deterministic heuristics (`analysis.heuristic`) each give an
@@ -312,7 +316,7 @@ A change passes these checks, cheapest first; each can stop it.
      newly does, with the candidate's main code compiling (`compareUncompiledWithTree`). This is what lets a
      change that must touch several classes before anything compiles be kept one class at a time. Every
      comparison is recorded as a `test_delta` event (`measure`: tests or compilation), accepted or not.
-8. **Merge** (`MergeAgent`, `MergeProcessor`). The accepted change stays; it is recorded in the graph. A merge that
+8. **Merge** (`IntegrationCoordinator`, `MergeProcessor`). The accepted change stays; it is recorded in the graph. A merge that
    breaks the build afterwards is rolled back (`MergeRollbackService`), and the next prompt says so. After a merge,
    `StructuralTreeRepair` applies the repairs the loop owns for properties of the tree.
 

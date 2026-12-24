@@ -6,7 +6,6 @@ import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalView;
@@ -36,7 +35,7 @@ import com.walpro.autobuilder.run.SignalReadout;
 @RequiredArgsConstructor
 public class CycleExecutor {
 
-    private final ExecutionEngine executionEngine;
+    private final CycleSteps cycleSteps;
     private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
     private final com.walpro.autobuilder.goal.RequirementsView requirementsView;
@@ -118,7 +117,7 @@ public class CycleExecutor {
 
         if (DerivedFacts.systemPaused(context)) {
             log.info("System is paused (cycle {}). Skipping run.", context.cycleName());
-            CycleContextData paused = executionEngine.endCycle(context, false);
+            CycleContextData paused = cycleSteps.endCycle(context, false);
             emitCycleEnd(paused, "system_paused");
             return paused;
         }
@@ -149,7 +148,7 @@ public class CycleExecutor {
                     .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
             CycleResultState earlyState = deriveCycleResult(context);
             context = context.withCycleResultState(earlyState);
-            context = executionEngine.endCycle(context, false);
+            context = cycleSteps.endCycle(context, false);
             if (context.currentSubGoalId() != null) {
                 // T4-BZ-3 (I6): the scoped kinds persist on the channel carrier.
                 goalCommands.saveSubgoalRequests(context.currentSubGoalId(),
@@ -159,7 +158,7 @@ public class CycleExecutor {
             return context;
         }
 
-        context = executionEngine.runCycle(context);
+        context = cycleSteps.runCycle(context);
 
         // From here on the cycle is about its proposal: the scope review, the merge, the banked criteria, the progress
         // and the closing belong to the subgoal the proposal names, not to one the planner made current since.
@@ -167,7 +166,7 @@ public class CycleExecutor {
 
         context = subgoalScopeGuard.guard(context);
 
-        // T1-DC: mutationState/goalProgress are written directly by EvaluationAgent (line 225-231)
+        // T1-DC: mutationState/goalProgress are written directly by EvaluationCoordinator (line 225-231)
         // so the signal-driven loop's downstream agents (planner, merge, analysis) see fresh
         // state in the same cycle. The previous post-runCycle writer (applyEvaluationInterpretationIfPresent)
         // made T1-DA's guard structurally unreachable and starved the signal-driven merge agent.
@@ -181,7 +180,7 @@ public class CycleExecutor {
         context = applyMergeOnAcceptedMutation(context);
 
         // T1-DY: persist evaluator's criteria-pass status and fail-streak only if the merge
-        // gate confirmed the mutation (i.e. rollback did not fire). EvaluationAgent stopped
+        // gate confirmed the mutation (i.e. rollback did not fire). EvaluationCoordinator stopped
         // calling these directly so a rolled-back cycle's banking can't pollute GoalView
         // metadata and trigger T3-BL's criteria-banked early-exit on the next cycle.
         flushPendingCriteriaIfNotRolledBack(context);
@@ -294,7 +293,7 @@ public class CycleExecutor {
             context = interpretationService.interpret(context);
         }
 
-        context = executionEngine.endCycle(context, true);
+        context = cycleSteps.endCycle(context, true);
         log.debug("Readout after completed cycle {}: {}", context.cycleName(), SignalReadout.of(context).strengthLine());
 
         // T2-BK: persist subgoal-scoped signals to the entity after decay so subgoal switches
@@ -358,7 +357,7 @@ public class CycleExecutor {
 
     /**
      * T1-DY: defer criteria banking (pass-status and fail-streak) until the build gate
-     * confirms the merge. EvaluationAgent stopped persisting these directly so that a
+     * confirms the merge. EvaluationCoordinator stopped persisting these directly so that a
      * cycle whose merge is rolled back by T1-DW does not leave behind banked criteria
      * on the goal entity that would later trigger T3-BL's criteria-banked early exit
      * on phantom progress.
@@ -577,7 +576,7 @@ public class CycleExecutor {
                 ? ctx
                 : ctx.grantWindow(ParticipationWindow.of("merge", 1.0, 1.0, "accepted-mutation"));
 
-        return executionEngine.tryExecuteRole("merge", withMerge);
+        return cycleSteps.useWhenEligible("merge", withMerge);
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {
@@ -592,7 +591,7 @@ public class CycleExecutor {
 
         AttemptIds ids = goalCommands.ensureAttemptIdsForCurrentScope();
 
-        // Bug T3-B2: EvolutionAgent.ensureAttemptId() sets lastAttemptId = cycleName (e.g. "cycle-<ts>"),
+        // Bug T3-B2: CandidateCoordinator.ensureAttemptId() sets lastAttemptId = cycleName (e.g. "cycle-<ts>"),
         // which is the ID under which the EvolutionAttempt node is stored in Neo4j. Always overwriting
         // with the goal-lineage UUID ("attempt-<UUID>") here meant every snapshot lookup queried a UUID
         // that never matched any EvolutionAttempt node, producing "Attempt: (none)" in the ledger.

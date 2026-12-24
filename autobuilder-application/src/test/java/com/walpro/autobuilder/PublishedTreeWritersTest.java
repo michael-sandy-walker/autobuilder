@@ -65,7 +65,7 @@ class PublishedTreeWritersTest {
             Map.entry("home/HomeController.java", "a project's seed or copy, before any run context opens it"),
             Map.entry("home/ProjectImport.java", "an imported project's copy, before any run context opens it"),
             Map.entry("platform/FileService.java", "the file primitive itself; its callers are listed here"),
-            Map.entry("roles/merge/MergeAgent.java", "the staged merge tree"),
+            Map.entry("roles/merge/IntegrationCoordinator.java", "the staged merge tree"),
             Map.entry("structure/AdoptionManifest.java", "its manifests under meta/"),
             Map.entry("tools/gena/GENASummarizer.java", "the summary file it is asked to write")));
 

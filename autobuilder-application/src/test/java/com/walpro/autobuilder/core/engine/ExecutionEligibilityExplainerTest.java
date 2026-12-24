@@ -521,7 +521,7 @@ class ExecutionEligibilityExplainerTest {
         com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
         when(gate.isActive(any())).thenReturn(true);
         when(gate.isEligible(eq("evolution"), any())).thenReturn(false);
-        explainer.setBuildBlockGate(gate);
+        explainer.setBuildBlock(gate);
 
         CycleContextData ctx = mock(CycleContextData.class);
 
@@ -533,7 +533,7 @@ class ExecutionEligibilityExplainerTest {
     void buildBlocked_inactive_doesNotInterfereWithRoleGating() {
         com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
         when(gate.isActive(any())).thenReturn(false);
-        explainer.setBuildBlockGate(gate);
+        explainer.setBuildBlock(gate);
 
         CycleContextData ctx = mock(CycleContextData.class);
         when(ctx.merged()).thenReturn(true);

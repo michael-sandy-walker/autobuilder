@@ -79,7 +79,7 @@ public final class CompileDiagnosticPromptBlock {
 
     /**
      * Result of evaluating whether the block applies this cycle. Returned by {@link #evaluate}
-     * so callers (EvolutionAgent) can emit signals/events without re-deriving the conditions.
+     * so callers (CandidateCoordinator) can emit signals/events without re-deriving the conditions.
      */
     public record RenderResult(
             String blockText,

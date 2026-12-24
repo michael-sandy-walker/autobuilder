@@ -25,7 +25,7 @@ public class EvaluationInterpreter {
 	/**
 	 * The floor a score must reach to count as a successful evaluation, tuned or defaulted.
 	 *
-	 * <p>Exposed because {@code EvaluationAgent} derives its LOW_CONFIDENCE bands from the same
+	 * <p>Exposed because {@code EvaluationCoordinator} derives its LOW_CONFIDENCE bands from the same
 	 * number: if this moves and the bands do not follow it, they stop sitting where the signal's
 	 * readers are. Two constants for one boundary was the defect T2-FJ spent a session on.
 	 */

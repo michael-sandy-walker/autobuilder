@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.run.build;
 
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 
 import java.util.regex.Pattern;
 
@@ -58,7 +58,7 @@ public final class TestOnlyCompileFailure {
      * for this resolution so callers (the prompt block, the signal emitter) cannot disagree on
      * which outcome is authoritative.
      */
-    public static BuildOutcome resolveOutcome(CycleContextData ctx) {
+    public static BuildOutcome resolveOutcome(StrategyView ctx) {
         if (ctx == null) return null;
         BuildOutcome outcome = ctx.buildOutcome();
         if (outcome == null || outcome.result() == BuildResult.COMPILE_OK || outcome.result() == BuildResult.SKIPPED) {
@@ -69,8 +69,8 @@ public final class TestOnlyCompileFailure {
         return outcome;
     }
 
-    /** True when {@link #resolveOutcome(CycleContextData)} is a test-only compile failure. */
-    public static boolean isTestOnly(CycleContextData ctx) {
+    /** True when {@link #resolveOutcome(StrategyView)} is a test-only compile failure. */
+    public static boolean isTestOnly(StrategyView ctx) {
         return isTestOnly(resolveOutcome(ctx));
     }
 }

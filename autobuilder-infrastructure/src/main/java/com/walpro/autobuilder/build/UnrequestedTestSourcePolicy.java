@@ -5,7 +5,7 @@ package com.walpro.autobuilder.build;
  * for. One home, because there is more than one door into {@code output/}.
  *
  * <p><b>Why this is a shared policy and not a check inside one agent.</b> The first cut lived in
- * {@code MergeAgent}'s merge loop alone. Run {@code 2026-07-29_00-54-22} then failed at
+ * {@code IntegrationCoordinator}'s merge loop alone. Run {@code 2026-07-29_00-54-22} then failed at
  * {@code artifact-build-failed} with broken {@code BookControllerTest} / {@code BookServiceTest}
  * in the tree — and the log shows the filter had <b>skipped exactly those two files</b>. It worked;
  * it was simply not the only writer. {@code MutationApplier.applyMutations} writes every mutation

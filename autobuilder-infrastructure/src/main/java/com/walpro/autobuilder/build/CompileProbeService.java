@@ -187,7 +187,7 @@ public class CompileProbeService {
 
         // T4-BH: single write-time gate for the "no two .java files declare the same top-level
         // simple name under different packages" invariant. Runs BEFORE we write any file —
-        // covers the normal evolution path (called from EvaluationAgent) and MergeAgent's T1-EH
+        // covers the normal evolution path (called from EvaluationCoordinator) and IntegrationCoordinator's T1-EH
         // re-probe transitively. A conflict short-
         // circuits with FRAGMENTATION_REJECTED; no build runs, no rollback point is needed
         // because the working tree is unchanged.
@@ -210,7 +210,7 @@ public class CompileProbeService {
             }
             BuildOutcome outcome = new BuildOutcome(
                     BuildResult.FRAGMENTATION_REJECTED, desc, 0L, "", context.cycleName());
-            // T2-DZ: carry the structured conflict so EvaluationAgent can record planning-time
+            // T2-DZ: carry the structured conflict so EvaluationCoordinator can record planning-time
             // feedback — the probe veto alone leaves the planner re-proposing the same relocation.
             return new ProbeResult(outcome, null, List.of(), c);
         }

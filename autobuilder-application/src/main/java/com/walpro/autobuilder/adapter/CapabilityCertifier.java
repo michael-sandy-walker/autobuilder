@@ -204,7 +204,7 @@ public class CapabilityCertifier {
             return refused(name, digest, List.of(), "the provider does not declare a task replay as its verification",
                     implementation);
         }
-        if (!descriptor.provides().contains(AgentCapability.role("evolution"))
+        if (!descriptor.provides().contains(CapabilityTypes.ofCycle("evolution"))
                 || !descriptor.contracts().contains(CandidateCapability.CONTRACT) || !descriptor.requires().isEmpty()
                 || !descriptor.permissions().equals(Set.of(CandidateWrite.ARTIFACT_WRITE))) {
             return refused(name, digest, List.of(), "the provider does not declare the candidate contract this host "

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.roles.planner.PlannerAgent;
+import com.walpro.autobuilder.roles.planner.PlanningCoordinator;
 import com.walpro.autobuilder.agent.planner.PlannerHost;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.build.SymbolGroundingService;
@@ -63,7 +63,7 @@ class GivenUpCascadeDeadlockReplayTest {
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
 
-    private PlannerAgent planner;
+    private PlanningCoordinator planner;
     private GoalEntity loansCluster;
 
     @BeforeEach
@@ -76,7 +76,7 @@ class GivenUpCascadeDeadlockReplayTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerHost, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
+        planner = new PlanningCoordinator(plannerHost, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), goalCommands, similarityService),
                 groundingService, abandonedGoalQueryService);
 
@@ -186,7 +186,7 @@ class GivenUpCascadeDeadlockReplayTest {
                     .cycleName("cycle-" + i)
                     .build()
                     .consumeRequest(com.walpro.autobuilder.run.BasicSignals.PLANNING_THROTTLED);
-            ctx = planner.execute(ctx);
+            ctx = planner.carryOut(ctx);
             reactivated = loansCluster.getStatus() == GoalStatus.ACTIVE;
         }
 

@@ -92,10 +92,10 @@ public class ContextLineageTracker {
                 .withEvaluatorRepeatRetries(resolveEvaluatorRepeatRetries(baseContext, previousContext))
                 // T4-AN-1: carry the build outcome forward unconditionally — it reflects the
                 // codebase's compilation state, which persists across cycles regardless of
-                // subgoal changes. MergeAgent overwrites it whenever a new build runs.
+                // subgoal changes. IntegrationCoordinator overwrites it whenever a new build runs.
                 .withBuildOutcome(previousContext != null ? previousContext.buildOutcome() : null)
                 // T4-BD: carry the latest probe outcome forward. Like buildOutcome, reflects a
-                // cross-cycle compilation snapshot — EvaluationAgent overwrites it whenever
+                // cross-cycle compilation snapshot — EvaluationCoordinator overwrites it whenever
                 // CompileProbeService runs. Source of truth for the next cycle's evolution
                 // prompt's --- BUILD RESULT --- + missing-symbol extractors when the post-merge
                 // build hasn't run or last cleared.

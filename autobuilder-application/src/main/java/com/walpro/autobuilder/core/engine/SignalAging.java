@@ -10,7 +10,8 @@ import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signals;
+import com.walpro.autobuilder.run.StrategyView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -70,14 +71,14 @@ public class SignalAging implements CheckpointableState {
      * already, ends. The lifetime tracker sees both before and after, so it can tell an ending by age from one an agent
      * caused, and each ending goes to the behaviour log.
      */
-    CycleContextData age(CycleContextData context) {
+    Signals age(StrategyView context) {
         var requests = context.requests().tick(resolvedEarly());
         var windows = context.windows().tick();
-        var aged = context.withRequests(requests.channel()).withWindows(windows.windows());
+        var aged = new Signals(requests.channel(), windows.windows());
         var ended = new ArrayList<>(lifetimes.observeRequests(context.requests().open(), aged.requests().open()));
         ended.addAll(lifetimes.observeWindows(context.windows().active(), aged.windows().active()));
         for (var end : ended) {
-            behaviourLogger.signalLifetimeObserved(aged.cycleName(), end.signalType().name(), end.emitCycle(),
+            behaviourLogger.signalLifetimeObserved(context.cycleName(), end.signalType().name(), end.emitCycle(),
                     end.endCycle(), end.endReason(), end.emittedBySource());
         }
         return aged;
@@ -105,23 +106,23 @@ public class SignalAging implements CheckpointableState {
      * T1-ET: counts the cycles in a row that promoted the same subgoal with no change produced and none merged. At the
      * threshold it asks for a replan, so the next cycle's planner runs first, and starts counting again.
      */
-    CycleContextData replanWhenIdle(CycleContextData context) {
+    Signals replanWhenIdle(StrategyView context) {
         String subGoalId = context.currentSubGoalId();
         var evolved = context.evolutionOutcome();
         boolean noChange = evolved == null || evolved.addedOrChangedFiles() == null || evolved.addedOrChangedFiles().isEmpty();
         if (subGoalId == null || !noChange || !context.subgoalPromoted() || context.merged()) {
             count(null, 0);
-            return context;
+            return context.signals();
         }
         count(subGoalId, subGoalId.equals(idleSubGoalId) ? idleCycles + 1 : 1);
-        if (idleCycles < LIVELOCK_THRESHOLD) return context;
+        if (idleCycles < LIVELOCK_THRESHOLD) return context.signals();
 
         log.warn("T1-ET: livelock-signature (subGoalId={},n={})", subGoalId, idleCycles);
         behaviourLogger.guardViolated(context.cycleName(), "T1-ET",
                 "livelock-signature: mut=null && promoted=true && merged=false on subGoalId="
                         + subGoalId + " for " + idleCycles + " consecutive cycles");
         count(null, 0);
-        return context.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "T1-ET-livelock-signature",
+        return context.signals().issue(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "T1-ET-livelock-signature",
                 ChannelRequest.horizonFromDecay(1.0, 0.5)));
     }
 

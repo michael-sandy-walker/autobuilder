@@ -526,7 +526,7 @@ public final class JournalCandidateCapabilities {
         var reference = descriptor.reference();
         var registered = snapshot.capabilities().get(reference);
         if (registered == null || !registered.eligibleAt(now)
-                || !descriptor.provides().contains(AgentCapability.role("evolution"))
+                || !descriptor.provides().contains(CapabilityTypes.ofCycle("evolution"))
                 || !descriptor.contracts().contains(CandidateCapability.CONTRACT)
                 || !descriptor.requires().isEmpty()
                 || !descriptor.permissions().equals(Set.of(CandidateWrite.ARTIFACT_WRITE))

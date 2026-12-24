@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.testsupport.CycleStepsOf;
 import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
@@ -19,7 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
 /**
  * T4-BO: the engine must emit a raw signal-presence snapshot ({@code signalSnapshot}) at the
  * SAME point it already emits {@code agentFitnessRanked} — before any agent in the fitness pass
@@ -37,16 +39,11 @@ class AdaptiveExecutionStrategySignalSnapshotTest {
 
         when(executionEligibilityExplainer.canExecute(any(), any())).thenReturn(true);
         when(deliberationService.deliberate(any(CycleContextData.class)))
-                .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
+                .thenAnswer(inv -> new DeliberationDecision(inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals(), DeliberationResult.noop("test")));
 
-        ExecutionAgent evolutionAgent = new ExecutionAgent() {
-            @Override public String name() { return "evolution-agent"; }
-            @Override public String role() { return "evolution"; }
-            @Override public java.util.Set<com.walpro.autobuilder.run.SignalType> getSupportedSignals() {
-                return java.util.Set.of(BasicSignals.ROLE_EVOLUTION);
-            }
-            @Override public double priority(CycleContextData ctx) { return 0.0; }
-            @Override public CycleContextData execute(CycleContextData ctx) {
+        StepCoordinator evolutionAgent = new StepCoordinator() {
+            @Override public String capability() { return "evolution"; }
+            @Override public CycleContextData carryOut(CycleContextData ctx) {
                 // If this ran BEFORE the snapshot was taken, the snapshot would see this
                 // extra signal too — assert it does not.
                 return ctx.grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 0.1, "side-effect"));
@@ -56,7 +53,7 @@ class AdaptiveExecutionStrategySignalSnapshotTest {
         AdaptiveExecutionStrategy strategy = new AdaptiveExecutionStrategy(
                 deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer, SignalAgings.plain());
         strategy.setBehaviourLogger(behaviourLogger);
-        ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent), strategy, executionEligibilityExplainer);
+        CycleSteps engine = CycleStepsOf.strategy(List.of(evolutionAgent), strategy, executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")

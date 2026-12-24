@@ -6,7 +6,7 @@ import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
-import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
@@ -45,7 +45,7 @@ import com.walpro.autobuilder.run.DerivedFacts;
 @ExtendWith(MockitoExtension.class)
 class CycleExecutorTest {
 
-    @Mock private ExecutionEngine adaptiveExecutionEngine;
+    @Mock private CycleSteps adaptiveExecutionEngine;
     @Mock private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
@@ -168,7 +168,7 @@ class CycleExecutorTest {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
 
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress to the context
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress to the context
         // directly inside the signal-driven runCycle. Simulate that here.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
@@ -210,7 +210,7 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(context);
 
-        verify(adaptiveExecutionEngine, never()).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine, never()).useWhenEligible(eq("merge"), any());
     }
 
     @Test
@@ -227,7 +227,7 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(adaptiveExecutionEngine, never()).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine, never()).useWhenEligible(eq("merge"), any());
     }
 
     @Test
@@ -247,7 +247,7 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(ctx);
 
-        verify(adaptiveExecutionEngine, never()).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine, never()).useWhenEligible(eq("merge"), any());
     }
 
     @Test
@@ -263,13 +263,13 @@ class CycleExecutorTest {
                     .withUnmergedEvolutionWork(true);
         });
 
-        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
+        when(adaptiveExecutionEngine.useWhenEligible(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         ArgumentCaptor<CycleContextData> ctxCaptor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), ctxCaptor.capture());
+        verify(adaptiveExecutionEngine).useWhenEligible(eq("merge"), ctxCaptor.capture());
 
         CycleContextData mergeArg = ctxCaptor.getValue();
         ParticipationWindow mergeWindow = mergeArg.windows().get("merge");
@@ -300,13 +300,13 @@ class CycleExecutorTest {
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
-        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
+        when(adaptiveExecutionEngine.useWhenEligible(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
 
         cycleExecutor.runCycle(baseContext("reopened-cycle"));
 
         var delegation = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), delegation.capture());
+        verify(adaptiveExecutionEngine).useWhenEligible(eq("merge"), delegation.capture());
         assertThat(delegation.getValue().hasWindow("merge")).isTrue();
         assertThat(delegation.getValue().mutationState()).isNull();
         assertThat(delegation.getValue().lastEvaluatedEvolutionFingerprint()).isNull();
@@ -324,12 +324,12 @@ class CycleExecutorTest {
                     .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 0.0, "pre-request"));
         });
 
-        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
+        when(adaptiveExecutionEngine.useWhenEligible(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine).useWhenEligible(eq("merge"), any());
     }
 
     @Test
@@ -349,7 +349,7 @@ class CycleExecutorTest {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
 
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress directly.
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress directly.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.REJECTED)
@@ -373,7 +373,7 @@ class CycleExecutorTest {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
 
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress directly.
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress directly.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.REJECTED)
@@ -637,7 +637,7 @@ class CycleExecutorTest {
         // Also: out-of-scope blocks completion + merge.
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
         verify(goalCompletionDecider, never()).decide(any(), anyBoolean());
-        verify(adaptiveExecutionEngine, never()).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine, never()).useWhenEligible(eq("merge"), any());
 
         verify(subgoalScopeGuard).guard(any(CycleContextData.class));
 
@@ -682,7 +682,7 @@ class CycleExecutorTest {
         // Invariant: block downstream stage execution
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
         verify(goalCompletionDecider, never()).decide(any(), anyBoolean());
-        verify(adaptiveExecutionEngine, never()).tryExecuteRole(eq("merge"), any());
+        verify(adaptiveExecutionEngine, never()).useWhenEligible(eq("merge"), any());
 
         // Stronger semantic invariant: do NOT commit these fields based on out-of-scope interpretation.
         // Adjust expected values depending on your intended semantics:
@@ -708,13 +708,13 @@ class CycleExecutorTest {
                     .grantWindow(existingMerge);
         });
 
-        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
+        when(adaptiveExecutionEngine.useWhenEligible(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), captor.capture());
+        verify(adaptiveExecutionEngine).useWhenEligible(eq("merge"), captor.capture());
 
         ParticipationWindow delegatedMerge = captor.getValue().windows().get("merge");
         assertThat(delegatedMerge).isNotNull();
@@ -985,7 +985,7 @@ class CycleExecutorTest {
      * to avoid Mockito strict-stubbing false positives.
      */
     private void stubAcceptedProgressingEngine() {
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress directly to the context.
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress directly to the context.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.ACCEPTED)
@@ -996,7 +996,7 @@ class CycleExecutorTest {
     }
 
     private void stubAcceptedProgressingEngineMerged() {
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress directly to the context.
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress directly to the context.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.ACCEPTED)
@@ -1008,7 +1008,7 @@ class CycleExecutorTest {
     }
 
     private void stubAcceptedProgressingEngineWithSignal(SignalType signalType) {
-        // T1-DC: EvaluationAgent now writes mutationState/goalProgress directly to the context.
+        // T1-DC: EvaluationCoordinator now writes mutationState/goalProgress directly to the context.
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.ACCEPTED)
@@ -1024,7 +1024,7 @@ class CycleExecutorTest {
     void applyCompletion_t1cu_acceptedNotMergedMergeCountZero_suppressesFulfilled() {
         // T1-CU: score-based FULFILLED must be suppressed when the accepted mutation has not
         // been merged yet AND mergeCount==0 for the subgoal. This prevents score-based closure
-        // from orphaning accepted mutations before MergeAgent has run.
+        // from orphaning accepted mutations before IntegrationCoordinator has run.
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
         stubAcceptedProgressingEngine();
@@ -1189,7 +1189,7 @@ class CycleExecutorTest {
     @Test
     void applyCompletion_rolledBackThisCycle_skipsClosure_andDoesNotPromote() {
         // Adaptive engine returns a context that LOOKS promotable (ACCEPTED + score≥0.75) but
-        // is also marked rolledBackThisCycle=true — same shape MergeAgent produces after T1-DW
+        // is also marked rolledBackThisCycle=true — same shape IntegrationCoordinator produces after T1-DW
         // restored the filesystem. CycleExecutor must NOT call applyGoalProgress.
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
 

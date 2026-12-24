@@ -500,7 +500,7 @@ public class GoalCommands {
 
     /**
      * T3-AW: stores acceptance criteria in a goal's metadata and re-persists.
-     * Called by PlannerAgent after injecting a subgoal when the LLM provided criteria.
+     * Called by PlanningCoordinator after injecting a subgoal when the LLM provided criteria.
      */
     public void setAcceptanceCriteria(String goalId, List<String> criteria) {
         setAcceptanceCriteria(goalId, criteria, null);
@@ -1310,7 +1310,7 @@ public class GoalCommands {
 
     /**
      * T3-BH: stores the plan rationale in the parent goal's metadata and re-persists.
-     * Called by PlannerAgent after injecting a batch of subgoals when PlanRationale: was emitted.
+     * Called by PlanningCoordinator after injecting a batch of subgoals when PlanRationale: was emitted.
      */
     public void setPlanRationale(String goalId, String rationale) {
         if (rationale == null || rationale.isBlank()) return;

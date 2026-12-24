@@ -45,7 +45,7 @@ that talks to the model, `evolve`'s needless `IOException`, `evolveGraph`, `evol
   an ecosystem assumption in framework code ([[feedback-no-ecosystem-jargon-in-framework-code]]).
   Suggested: the file's base name without extension.
 
-## `EvolutionAgent` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`
+## `CandidateCoordinator` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/CandidateCoordinator.java`
 
 Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergence switch itself
 (`useDivergent`, `isRegressing`, T2-AO's consumption check) is T5-BZ step 1's, not listed here.
@@ -64,7 +64,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
   Suggested: set the flags only after the write succeeded.
 - 2026-11-20 -- `ensureAttemptId` always sets `lastAttemptId` to `cycleName` (a UUID only when the
   name is blank, which the loop never produces). Seven readers (graph registrars,
-  `GraphQueryService`, `EvaluationAgent`) read a copy of the cycle name. Suggested: read
+  `GraphQueryService`, `EvaluationCoordinator`) read a copy of the cycle name. Suggested: read
   `cycleName` and delete the field -- check the graph's `attemptId` properties keep their meaning.
 - 2026-11-20 -- `applyCompileDiagnosticSteering` returns its `context` unchanged; it only emits a
   behaviour event. The steering block is also rendered twice per cycle (here to decide the event,
@@ -81,7 +81,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `CandidateCoordinator` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/CandidateCoordinator.java`; `EvolutionProtocolContract` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence
@@ -119,7 +119,7 @@ They are fixed.
 - 2026-12-08 -- (T4-MI slice 2) the probe now runs only in a workspace, so every rule it calls sees the
   workspace as `context.outputPath()`; the open question above is unchanged. Left behind by the retirement,
   to remove when their area is next touched: `CycleContextData.lastRollbackPoint` (always null now; kept because
-  stored checkpoints carry it; `StagedTestFailureHeuristic` still reads it), `EvaluationAgent`'s
+  stored checkpoints carry it; `StagedTestFailureHeuristic` still reads it), `EvaluationCoordinator`'s
   `withLastRollbackPoint(null)` calls, `ProbeResult.rollbackPoint` (now only "the candidate's files stand in the
   probe's tree" plus the originals the kernel observation compares -- a name for that would read better),
   `FixAttemptLedger.noteInjectorFileOutcome` and the `created`/`preserved` halves of its `Readout` (always 0 since
@@ -166,7 +166,7 @@ They are fixed.
 - 2026-12-17 -- (T4-MD step 8 group 2) `activateSubGoal(id, reason)` and `setCurrentSubGoal(id)` are one write (point
   at an active subgoal, attempt ids, graph pointer, save) with two failure styles: false and a warning, or an
   exception; the first also skips the save when the goal is already current. One production caller each
-  (`PlannerAgent` both, `GoalExplorerService` the first); `setCurrentSubGoal` has eight test callers. Moved as they
+  (`PlanningCoordinator` both, `GoalExplorerService` the first); `setCurrentSubGoal` has eight test callers. Moved as they
   were. Suggested: keep one (the boolean form) and have the throwing caller check its result.
 
 ## `GoalFixture` -- `autobuilder-application/src/test/java/com/walpro/autobuilder/goal/GoalFixture.java`

@@ -1061,7 +1061,7 @@ public class EvolutionProtocolContract {
     // note at the removed call site in getUserPrompt. The evaluation-side equivalent lives in
     // EvaluationProtocolContract (the validated-useful half).
 
-    /** T1-DO: promoted to public so EvolutionAgent can use it for hasOutputMatchingSubgoal. */
+    /** T1-DO: promoted to public so CandidateCoordinator can use it for hasOutputMatchingSubgoal. */
     public static List<String> extractSurfaceScanTerms(String criterion) {
         List<String> terms = new ArrayList<>();
         Matcher m1 = HTTP_PATH_TERM.matcher(criterion);

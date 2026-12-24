@@ -13,7 +13,7 @@ import com.walpro.autobuilder.run.goal.GoalView;
 public final class GoalWorkingState {
     private GoalWorkingState() {}
 
-    /** Merges that landed for the goal (MergeAgent). */
+    /** Merges that landed for the goal (IntegrationCoordinator). */
     public static final String MERGES = "mergeCount";
     /** Cycles in a row that stagnated on the goal; reset when a retry is granted (T2-EI slice 1b). */
     public static final String STAGNATING_CYCLES = "cumulativeStagnatingCycles";

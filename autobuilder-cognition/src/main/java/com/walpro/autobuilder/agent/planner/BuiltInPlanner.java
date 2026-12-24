@@ -67,7 +67,7 @@ public class BuiltInPlanner implements PlanningCapability {
                 PlannerProtocolContract::isValidResponse,
                 parser::parse);
         if (!result.success()) {
-            log.warn("PlannerAgent received invalid LLM response. Reason: {}. Content:\n{}",
+            log.warn("Planner: the model's reply is invalid. Reason: {}. Content:\n{}",
                     result.failureReason(), result.rawContent() != null ? result.rawContent() : "[null]");
             return success(new Unusable(result.failureReason(), result.rawContent()));
         }

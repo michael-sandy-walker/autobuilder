@@ -18,10 +18,10 @@ or ADVISORY (informs a prompt). A dash means the read declares nothing.
 | `CriteriaVerificationService` | `findCriterionResults` | Neo4j | ALL_LINEAGES · BINDING |
 | `PlannerRepetitionHeuristic` | `findRecentPlannerActions` | Neo4j | RUN · BINDING |
 | `ScopeThrashSignalAnalyzer` | `findRecentScopeActions` | Neo4j | RUN · BINDING |
-| `EvolutionAgent` | `findLatestEvaluationStatusForSubgoal` | Neo4j | KEY_OWNER · BINDING |
+| `CandidateCoordinator` | `findLatestEvaluationStatusForSubgoal` | Neo4j | KEY_OWNER · BINDING |
 | `CycleContextCoordinator` | `findLatestAcceptedScoreForSubgoal`, `findScoreHistoryForSubgoal` | Neo4j | KEY_OWNER · BINDING, KEY_OWNER · ADVISORY |
 | `DefaultInterpretationAgent` | `findRecentArtifactsForGoal` | Neo4j | RUN · ADVISORY |
-| `AbandonedGoalQueryService` (for `PlannerAgent`, `CycleContextCoordinator`) | all goals, similarity to a proposal | Neo4j | LINEAGE · BINDING |
+| `AbandonedGoalQueryService` (for `PlanningCoordinator`, `CycleContextCoordinator`) | all goals, similarity to a proposal | Neo4j | LINEAGE · BINDING |
 | `GoalSimilarityService` (for `SubgoalAdoption`, `GoalAdoptionService`, `GoalConsolidationService`, `GoalPlannerService`) | goal descriptions, by status | Neo4j | LINEAGE · BINDING |
 | `GoalTransitionLog` | `transitionsForLineage`, `goalsCreatedAtOrBefore` | Neo4j | LINEAGE · BINDING |
 | `CheckpointService` | `forLineage`, `byCycleId` | Neo4j | LINEAGE · ADVISORY, ALL_LINEAGES · BINDING |
@@ -81,6 +81,6 @@ of a run's wall clock.
 
 ## 6. Writes only (history recorded, not consulted)
 
-`DefaultSubgoalScopeGuard`, `DeliberationService`, `EvaluationAgent`, `InterpretationService`,
-`MergeAgent`, `MergeProcessor`, `RootConvergenceTracker`, `SeedCoordinator` -- through the per-agent registrars and
+`DefaultSubgoalScopeGuard`, `DeliberationService`, `EvaluationCoordinator`, `InterpretationService`,
+`IntegrationCoordinator`, `MergeProcessor`, `RootConvergenceTracker`, `SeedCoordinator` -- through the per-agent registrars and
 facades.

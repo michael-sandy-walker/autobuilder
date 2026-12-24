@@ -3,7 +3,7 @@ package com.walpro.autobuilder.analysis.exhaustion;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.StrategyView;
 import com.walpro.autobuilder.model.GoalProgressState;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +13,7 @@ import java.util.Map;
 @Component
 public class GoalExhaustionDetector {
 
-    public ExhaustionReport detect(CycleContextData context) {
+    public ExhaustionReport detect(StrategyView context) {
         if (context == null) {
             return ExhaustionReport.none("No context available");
         }

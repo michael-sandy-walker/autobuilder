@@ -41,17 +41,17 @@
  *
  * <ul>
  *   <li>Keep agent selection in the execution strategy ({@code AdaptiveExecutionStrategy} by default). Adapt planning
- *       proposals from {@code PlannerAgent} and lifecycle operations in
+ *       proposals from {@code PlanningCoordinator} and lifecycle operations in
  *       {@code GoalPlannerService} into explicit goal commands. Preserve the
  *       legacy rules for subgoal ordering and promotion when deciding which
  *       goal to work on next. Goal fulfillment requires trusted criterion
  *       assessments and completion of required subgoals and pending integrations.</li>
- *   <li>Translate {@code EvolutionAgent} output into a mutation proposal tied to
+ *   <li>Translate {@code CandidateCoordinator} output into a mutation proposal tied to
  *       its goal, attempt and artifact versions. Feed build results, LLM
  *       assessments and heuristic findings from the evaluation path into
  *       evidence and policy decisions. Acceptance must identify the exact
  *       proposal and cite the evidence used to authorize it.</li>
- *   <li>Adapt {@code MergeAgent} as an integration worker. In the intended
+ *   <li>Adapt {@code IntegrationCoordinator} as an integration worker. In the intended
  *       flow, recheck base versions and commit reservations before touching
  *       authoritative artifacts. Enforce fencing at the write boundary, then
  *       submit a receipt for independent validation. If the merge produces

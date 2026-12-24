@@ -31,12 +31,12 @@ public final class BasicSignals {
 
     public static final SignalType SYSTEM_PAUSED     = SignalType.of("SYSTEM_PAUSED");
 
-    // T2-CC: emitted by EvolutionAgent when the LLM responded with #NoDiff (implementation already present).
+    // T2-CC: emitted by CandidateCoordinator when the LLM responded with #NoDiff (implementation already present).
     // CycleCoordinator checks this after the executor's runCycle() and promotes to FULFILLED if all criteria are met.
     public static final SignalType EVOLUTION_NOOP = SignalType.of("EVOLUTION_NOOP");
 
     // T1-DU: emitted by ContextLineageTracker when BuildOutcome.result() == COMPILE_ERROR is carried.
-    // decayPerCycle=0.0 (only cleared on COMPILE_OK by MergeAgent, never by age) and strength=1.0.
+    // decayPerCycle=0.0 (only cleared on COMPILE_OK by IntegrationCoordinator, never by age) and strength=1.0.
     // Boosts evolution/merge fitness against the active BUILD_FIX subgoal; depresses planner/evaluation.
     public static final SignalType BUILD_BROKEN = SignalType.of("BUILD_BROKEN");
 

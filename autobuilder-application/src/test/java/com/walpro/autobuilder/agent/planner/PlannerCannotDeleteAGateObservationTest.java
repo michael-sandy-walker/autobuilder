@@ -32,7 +32,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.walpro.autobuilder.roles.planner.PlannerAgent;
+import com.walpro.autobuilder.roles.planner.PlanningCoordinator;
 /**
  * Replays the prune that cost run {@code 2026-09-03_19-05-02} its artifact.
  *
@@ -57,7 +57,7 @@ class PlannerCannotDeleteAGateObservationTest {
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
 
-    private PlannerAgent agent;
+    private PlanningCoordinator agent;
 
     @BeforeEach
     void setUp() {
@@ -65,7 +65,7 @@ class PlannerCannotDeleteAGateObservationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
+        agent = new PlanningCoordinator(plannerHost, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), goalCommands, similarityService),
                 groundingService, abandonedGoalQueryService);
     }
@@ -155,6 +155,6 @@ class PlannerCannotDeleteAGateObservationTest {
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);
 
-        agent.execute(ctx);
+        agent.carryOut(ctx);
     }
 }

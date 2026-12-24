@@ -28,7 +28,7 @@ import com.walpro.autobuilder.run.build.BuildResult;
  *
  * <p>Called at the root-closure edge, where "this is a finished application" is asserted, and
  * (T2-EQ) once per tree change that leaves the sources compiling — the post-merge COMPILE_OK
- * branch of {@code MergeAgent}. The earlier contract was closure-edge-only "never per-cycle
+ * branch of {@code IntegrationCoordinator}. The earlier contract was closure-edge-only "never per-cycle
  * (cost)", which held the cost down at the price of never firing: a run that halts on a
  * convergence stall never reaches closure, measured at 0 invocations across 65 cycles. Keyed to
  * merges rather than cycles, it runs once per change instead of once per attempt.

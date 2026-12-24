@@ -29,8 +29,8 @@ class SignalTrajectoryReplayTest {
 
     // ---------------------------------------------------------------- scripted role effects
 
-    /** EvolutionAgent: fresh mutation each cycle — diff, new fingerprint, the derived-fact
-     *  carriers, and the evaluation participation hand-off (EvolutionAgent's grant site). */
+    /** CandidateCoordinator: fresh mutation each cycle — diff, new fingerprint, the derived-fact
+     *  carriers, and the evaluation participation hand-off (CandidateCoordinator's grant site). */
     private static UnaryOperator<CycleContextData> evolutionProducingFreshDiff() {
         return ctx -> ctx
                 .withEvolutionRanThisCycle(true)
@@ -42,8 +42,8 @@ class SignalTrajectoryReplayTest {
                         "evaluation", 1.0, 0.05, "evolution-wrote-files"));
     }
 
-    /** EvaluationAgent accept path: banks the fingerprint and opens the one-cycle merge
-     *  window (EvaluationAgent's grant site — decay-equivalent 1.0 = same-cycle validity). */
+    /** EvaluationCoordinator accept path: banks the fingerprint and opens the one-cycle merge
+     *  window (EvaluationCoordinator's grant site — decay-equivalent 1.0 = same-cycle validity). */
     private static UnaryOperator<CycleContextData> evaluationAccepting() {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
@@ -52,7 +52,7 @@ class SignalTrajectoryReplayTest {
                         "merge", 1.0, 1.0, "evaluation-accepted"));
     }
 
-    /** EvaluationAgent reject path with a replan request (the T3-BR/T4-BX shape). */
+    /** EvaluationCoordinator reject path with a replan request (the T3-BR/T4-BX shape). */
     private static UnaryOperator<CycleContextData> evaluationRejectingWithReplan() {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
@@ -117,7 +117,7 @@ class SignalTrajectoryReplayTest {
         assertThat(atTenth.endCycle(BasicSignals.MISSING_SYMBOL)).isEqualTo(11);
     }
 
-    /** EvaluationAgent reject path emitting the analysis trigger (low-score LOW_CONFIDENCE). */
+    /** EvaluationCoordinator reject path emitting the analysis trigger (low-score LOW_CONFIDENCE). */
     private static UnaryOperator<CycleContextData> evaluationRejectingWithLowConfidence() {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())

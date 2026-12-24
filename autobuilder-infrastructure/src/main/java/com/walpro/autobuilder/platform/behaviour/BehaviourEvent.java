@@ -215,7 +215,7 @@ public sealed interface BehaviourEvent {
 
     /**
      * T1-GA: {@code probeResult} / {@code filesOnDisk} are the two inputs to the relay exclusion in
-     * {@code EvaluationAgent} — a rejection whose authored reasons are NOT relayed to the next
+     * {@code EvaluationCoordinator} — a rejection whose authored reasons are NOT relayed to the next
      * evolution prompt is excluded on exactly these, and until 2026-09-13 neither was recorded, so
      * a run could not say why a diagnosis failed to travel. {@code relayedReasons} is the decision
      * itself: how many authored reasons this rejection actually handed forward.
@@ -328,7 +328,7 @@ public sealed interface BehaviourEvent {
     }
 
     /**
-     * T4-BA: emitted by the MergeAgent interim package-fragmentation guard when a mutation
+     * T4-BA: emitted by the IntegrationCoordinator interim package-fragmentation guard when a mutation
      * would create a new source file whose top-level type name already exists under a
      * different package in {@code output/}. A simple type name must map to exactly one
      * package — a split produces two distinct types that compile cleanly but break runtime
@@ -837,7 +837,7 @@ public sealed interface BehaviourEvent {
     }
 
     /**
-     * T2-DT: emitted by EvolutionAgent when the PREVIOUS COMPILE ERRORS prompt block fires.
+     * T2-DT: emitted by CandidateCoordinator when the PREVIOUS COMPILE ERRORS prompt block fires.
      * {@code errorCount} is the total number of author-error diagnostics carried into this
      * cycle; {@code rendered} is the number actually surfaced (capped at MAX_ENTRIES);
      * {@code hintsMatched} counts how many entries matched the static hint map.

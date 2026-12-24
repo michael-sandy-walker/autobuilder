@@ -139,7 +139,7 @@ class ArchitectureRulesTest {
     }
 
     static final String[] GOAL_READERS = {
-            ROOT + ".roles.evolution.EvolutionAgent",
+            ROOT + ".roles.evolution.CandidateCoordinator",
             ROOT + ".core.build.BuildBlockGate",
             ROOT + ".core.checkpoint.CheckpointService",
             ROOT + ".core.checkpoint.StateFingerprintService",
@@ -210,6 +210,53 @@ class ArchitectureRulesTest {
                 com.walpro.autobuilder.controller.KernelInternalReachedByFullName.class);
         assertThat(violations(List.of(kernelContractRule()), fixture)).singleElement().asString()
                 .contains("KernelInternalReachedByFullName").contains("kernel.handler");
+    }
+
+    /**
+     * T4-ME step 4: the engine works from the contracts of a step. It knows neither the cycle's context nor who carries a
+     * step out, so what it drives can be replaced without touching it.
+     */
+    @Test
+    void theEngineKnowsNeitherTheCyclesContextNorWhoCarriesOutAStep() {
+        assertThat(violations(List.of(engineRule()), production)).isEmpty();
+    }
+
+    static ArchRule engineRule() {
+        return noClasses().that().haveNameMatching(ROOT.replace(".", "\\.")
+                        + "\\.core\\.engine\\.(ExecutionEngine|ExecutionStrategy|Cycle|CyclePlan|Step)(\\$.*)?")
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".run.CycleContextData")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".core.lifecycle.StepCoordinator")
+                .orShould().dependOnClassesThat().resideInAPackage(ROOT + ".roles..")
+                .as("the engine drives steps, not contexts or coordinators");
+    }
+
+    /**
+     * T4-MF: a strategy proposes. It reads the cycle through its view and holds nothing that changes a goal, the journal
+     * or a file; what it wants done it names as a step. {@code StopPolicy} is not yet one of its parts (T4-MF step 2).
+     */
+    @Test
+    void aStrategyOnlyProposes() {
+        assertThat(violations(List.of(strategyRule()), production)).isEmpty();
+    }
+
+    @Test
+    void aStrategyThatChangesAGoalIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(com.walpro.autobuilder.core.engine.StrategyThatChangesAGoal.class);
+        assertThat(violations(List.of(strategyRule()), fixture))
+                .anySatisfy(v -> assertThat(v.toString()).contains("StrategyThatChangesAGoal").contains("GoalCommands"))
+                .anySatisfy(v -> assertThat(v.toString()).contains("StrategyThatChangesAGoal").contains("CycleContextData"));
+    }
+
+    static ArchRule strategyRule() {
+        var rule = noClasses().that().resideInAnyPackage(ROOT + ".core.engine..", ROOT + ".core.deliberation..")
+                .and().haveNameNotMatching(".*\\.StopPolicy(\\$.*)?")
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".run.CycleContextData")
+                .orShould().dependOnClassesThat().resideInAPackage(ROOT + ".kernel..");
+        for (String writer : List.of(".goal.GoalCommands", ".goal.GoalProgression", ".goal.WorkItemIntake",
+                ".core.build.BuildBlockGate", ".platform.FileService", ".adapter.ProjectKernel")) {
+            rule = rule.orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + writer);
+        }
+        return rule.as("a strategy reads its view and proposes steps; it changes nothing");
     }
 
     /**

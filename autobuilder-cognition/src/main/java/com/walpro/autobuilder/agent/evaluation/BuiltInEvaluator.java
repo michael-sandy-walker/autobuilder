@@ -63,7 +63,7 @@ public class BuiltInEvaluator implements EvaluationCapability {
                 EvaluationProtocolContract::isValidResponse,
                 parser::parse);
         if (!result.success()) {
-            log.warn("EvaluationAgent received invalid LLM response. Reason: {}. Content:\n{}",
+            log.warn("Evaluation: the model's reply is invalid. Reason: {}. Content:\n{}",
                     result.failureReason(), result.rawContent() != null ? result.rawContent() : "[null]");
             return success(new Unusable(result.failureReason(), result.rawContent()));
         }

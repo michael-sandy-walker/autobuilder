@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.roles.merge.MergeAgent;
+import com.walpro.autobuilder.roles.merge.IntegrationCoordinator;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
@@ -227,7 +227,7 @@ class JournalSelectedMergeTest {
         var goals = mock(GoalFixture.class);
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
-        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
+        var agent = new IntegrationCoordinator(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.build.TreeCompiler.unrecorded(build),
                 new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
@@ -236,6 +236,6 @@ class JournalSelectedMergeTest {
         return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }
 
-    private record Fixture(ProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
+    private record Fixture(ProjectKernel kernel, FileVariantCollector collector, IntegrationCoordinator agent, MergeProcessor processor,
                            GoalFixture goals, FileService files, MutationId mutation) {}
 }

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.AutobuilderApplication;
-import com.walpro.autobuilder.roles.merge.MergeAgent;
+import com.walpro.autobuilder.roles.merge.IntegrationCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,8 +54,8 @@ class StructuralTreeRepairWiringContractTest {
     void everyCallerDeclaresAnInjectedField() {
         // The merge path holds the repair; the start-of-run pass reaches it through the staged lineage repair
         // (T4-MH: the inherited tree is repaired only staged), which takes it in its constructor -- required.
-        assertThat(field(MergeAgent.class, StructuralTreeRepair.class).getAnnotation(Autowired.class))
-                .as("MergeAgent's field is not @Autowired, so the context leaves it null and the repairs silently "
+        assertThat(field(IntegrationCoordinator.class, StructuralTreeRepair.class).getAnnotation(Autowired.class))
+                .as("IntegrationCoordinator's field is not @Autowired, so the context leaves it null and the repairs silently "
                         + "stop -- indistinguishable from a run with no findings")
                 .isNotNull();
         assertThat(java.lang.reflect.Modifier.isFinal(field(StagedLineageRepair.class, StructuralTreeRepair.class)

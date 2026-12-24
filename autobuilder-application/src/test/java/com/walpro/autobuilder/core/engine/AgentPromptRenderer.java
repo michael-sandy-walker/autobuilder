@@ -25,7 +25,7 @@ import java.util.Set;
  *
  * Argument derivations mirrored from the adapters:
  * - evolution: divergent = DIVERGENCE_REQUEST || STAGNATION
- *   (EvolutionAgent's decision; its fourth leg, isRegressing(ctx), is score-history-driven and
+ *   (CandidateCoordinator's decision; its fourth leg, isRegressing(ctx), is score-history-driven and
  *   held constant — fixture states carry no score history), interpretation from ctx, default headroom.
  * - planner: depthFirst=false (application.yml default).
  * - evaluation: fileContentBudgetChars=40000 (adapter @Value default; T2-FI replaced a
@@ -56,7 +56,7 @@ public final class AgentPromptRenderer {
         return out;
     }
 
-    /** Mirrors EvolutionAgent's signal-driven divergence decision (score-regression leg excluded). */
+    /** Mirrors CandidateCoordinator's signal-driven divergence decision (score-regression leg excluded). */
     public static boolean useDivergent(CycleContextData ctx) {
         return ctx.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)
                 || ctx.hasOpenRequest(BasicSignals.STAGNATION);

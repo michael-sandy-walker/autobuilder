@@ -3,7 +3,10 @@ package com.walpro.autobuilder.config;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
-import com.walpro.autobuilder.run.ExecutionAgent;
+import com.walpro.autobuilder.core.build.BuildBlockGate;
+import com.walpro.autobuilder.core.lifecycle.CycleSteps;
+import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
+import org.springframework.beans.factory.ObjectProvider;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.ExecutionStrategy;
@@ -35,19 +38,18 @@ public class AgentEngineConfig {
                 signalAging);
     }
 
-    /**
-     * The engine runs every {@link ExecutionAgent} bean there is; the log names the agents a run had and the
-     * strategy that chooses among them.
-     */
     @Bean
-    public ExecutionEngine executionEngine(
-            List<ExecutionAgent> executionAgents,
-            ExecutionStrategy executionStrategy,
-            ExecutionEligibilityExplainer executionEligibilityExplainer,
-            com.walpro.autobuilder.goal.GoalTree goalTree
-    ) {
-        log.info("Execution agents: {}; strategy: {}", executionAgents.stream().map(ExecutionAgent::role).sorted().toList(),
+    public ExecutionEngine executionEngine(ExecutionStrategy executionStrategy) {
+        return new ExecutionEngine(executionStrategy);
+    }
+
+    /** Every {@link StepCoordinator} bean there is; the log names what a run could use and the strategy that chooses. */
+    @Bean
+    public CycleSteps cycleSteps(List<StepCoordinator> coordinators, ExecutionEngine executionEngine,
+                                 ExecutionStrategy executionStrategy, ExecutionEligibilityExplainer executionEligibilityExplainer,
+                                 com.walpro.autobuilder.goal.GoalTree goalTree, ObjectProvider<BuildBlockGate> buildBlockGate) {
+        log.info("Capabilities of a cycle: {}; strategy: {}", coordinators.stream().map(StepCoordinator::capability).sorted().toList(),
                 executionStrategy.getClass().getSimpleName());
-        return new ExecutionEngine(executionAgents, executionStrategy, executionEligibilityExplainer, goalTree);
+        return new CycleSteps(coordinators, executionEngine, executionEligibilityExplainer, goalTree, buildBlockGate.getIfAvailable());
     }
 }

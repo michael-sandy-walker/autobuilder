@@ -2,7 +2,7 @@ package com.walpro.autobuilder.platform;
 
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.CycleStartSignalSeeder;
+import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -46,11 +46,11 @@ class TuningParameterStoreTest {
     /** DoD check: a configured value provably changes live behavior (seeder emission decay). */
     @Test
     void configuredRolePlannerSeedDecay_changesTheSeededSignal() {
-        CycleStartSignalSeeder seeder = new CycleStartSignalSeeder();
-        seeder.setTuningParameterStore(new TuningParameterStore(new MockEnvironment()
+        var strategy = new AdaptiveExecutionStrategy(null, null, null, null);
+        strategy.setTuningParameterStore(new TuningParameterStore(new MockEnvironment()
                 .withProperty("autobuilder.tuning.signal-decay.role-planner.seed", "0.30")));
 
-        CycleContextData seeded = seeder.seedIfEmpty(
+        var seeded = strategy.startCycle(
                 CycleContextData.builder().build().withCurrentGoalId("g"));
 
         assertThat(seeded.windows().get("planner").decayEquivalent()).isEqualTo(0.30);
@@ -60,8 +60,8 @@ class TuningParameterStoreTest {
 
     @Test
     void withoutStore_seederKeepsCodeDefaults() {
-        CycleStartSignalSeeder seeder = new CycleStartSignalSeeder();
-        CycleContextData seeded = seeder.seedIfEmpty(
+        var strategy = new AdaptiveExecutionStrategy(null, null, null, null);
+        var seeded = strategy.startCycle(
                 CycleContextData.builder().build().withCurrentGoalId("g"));
         assertThat(seeded.windows().get("planner").decayEquivalent()).isEqualTo(0.15);
     }

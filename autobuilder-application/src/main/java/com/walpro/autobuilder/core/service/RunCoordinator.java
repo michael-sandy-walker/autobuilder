@@ -4,7 +4,7 @@ import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.CheckpointService;
 import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
-import com.walpro.autobuilder.core.engine.StopPolicy;
+import com.walpro.autobuilder.core.engine.Continuation;
 import com.walpro.autobuilder.core.persistence.RunEndReportService;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringJob;
 import com.walpro.autobuilder.core.propose.ProposeStep;
@@ -68,7 +68,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
     private final RunSettings settings;
     private final CycleCoordinator cycles;
     private final ProjectLifecycle lifecycle;
-    private final StopPolicy stopPolicy;
+    private final Continuation continuation;
     private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     private final PurposeService purposeService;
@@ -139,7 +139,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
     }
 
     public RunCoordinator(RunSettings settings, CycleCoordinator cycles, ProjectLifecycle lifecycle,
-                          StopPolicy stopPolicy, com.walpro.autobuilder.goal.WorkItemIntake workItemIntake,
+                          Continuation continuation, com.walpro.autobuilder.goal.WorkItemIntake workItemIntake,
                           com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker,
                           PurposeService purposeService, CheckpointService checkpointService,
                           RecoveryCoordinator recovery, BehaviourLogger behaviourLogger,
@@ -148,7 +148,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
         this.settings = settings;
         this.cycles = cycles;
         this.lifecycle = lifecycle;
-        this.stopPolicy = stopPolicy;
+        this.continuation = continuation;
         this.workItemIntake = workItemIntake;
         this.rootConvergenceTracker = rootConvergenceTracker;
         this.purposeService = purposeService;
@@ -674,7 +674,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
      * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
      * The interval and the limits are configuration ({@link RunSettings}).
      */
-    // T4-MC step 5: this snapshot has four owners -- the stop counters StopPolicy's, cyclesSincePreserve
+    // T4-MC step 5: this snapshot has four owners -- the stop counters the strategy's (Continuation), cyclesSincePreserve
     // RecoveryCoordinator's, the plateau score CycleCoordinator's, the pause episode this coordinator's; points carry
     // them under "runBrakes" together, so this coordinator captures and restores them for all four.
     // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
@@ -698,7 +698,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
 
     @Override
     public Object captureState() {
-        StopPolicy.Counters stop = stopPolicy.counters();
+        Continuation.Counters stop = continuation.counters();
         Episode episode = episode();
         return new Snapshot(recovery.cyclesSincePreserve(), stop.consecutiveSubgoalExhaustionsWithoutMerge(),
                 stop.consecutiveStagnatingCyclesWithoutMerge(), cycles.lastEvaluatedScore(), stop.consecutiveZeroWorkCycles(),
@@ -711,13 +711,13 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
                              com.fasterxml.jackson.databind.ObjectMapper mapper) {
         recovery.restoreCyclesSincePreserve(0);
         cycles.restoreLastEvaluatedScore(Double.NaN);
-        stopPolicy.restore(null);
+        continuation.restore(null);
         restoreEpisode(null);
         if (state == null || state.isNull()) return;
         Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
         recovery.restoreCyclesSincePreserve(snapshot.cyclesSincePreserve());
         cycles.restoreLastEvaluatedScore(snapshot.lastEvaluatedScore());
-        stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
+        continuation.restore(new Continuation.Counters(snapshot.consecutiveZeroWorkCycles(),
                 snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge(),
                 snapshot.consecutiveSubgoalExhaustionsWithoutMerge(), snapshot.subgoalRetryCount()));
         restoreEpisode(new Episode(snapshot.systemPaused(), snapshot.pauseEventEmitted(),
@@ -830,7 +830,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
         try {
             lifecycle.resetOnDisk();
 
-            stopPolicy.restore(null);
+            continuation.restore(null);
             cycles.restoreLastEvaluatedScore(Double.NaN);
             reset();
             requestedCycle();   // reentrant: the fresh cycle runs under the lock the reset took

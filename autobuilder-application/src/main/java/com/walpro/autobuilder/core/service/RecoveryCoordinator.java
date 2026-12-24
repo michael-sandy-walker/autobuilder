@@ -4,7 +4,6 @@ import com.walpro.autobuilder.build.OperatorSuiteMeasure;
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.RewindPolicy;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
-import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import com.walpro.autobuilder.core.persistence.PreservedArtifactService;
 import com.walpro.autobuilder.platform.StateBucket;

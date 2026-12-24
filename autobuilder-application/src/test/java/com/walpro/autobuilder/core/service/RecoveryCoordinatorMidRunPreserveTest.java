@@ -22,7 +22,7 @@ class RecoveryCoordinatorMidRunPreserveTest {
                 mock(com.walpro.autobuilder.core.checkpoint.RewindService.class),
                 mock(com.walpro.autobuilder.core.checkpoint.RewindPolicy.class),
                 mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
-                mock(com.walpro.autobuilder.core.engine.StopPolicy.class),
+                mock(com.walpro.autobuilder.core.service.StopPolicy.class),
                 mock(ProjectLifecycle.class),
                 mock(com.walpro.autobuilder.core.persistence.PreservedArtifactService.class),
                 mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class));

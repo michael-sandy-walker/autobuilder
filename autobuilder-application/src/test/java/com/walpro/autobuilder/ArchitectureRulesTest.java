@@ -232,7 +232,7 @@ class ArchitectureRulesTest {
 
     /**
      * T4-MF: a strategy proposes. It reads the cycle through its view and holds nothing that changes a goal, the journal
-     * or a file; what it wants done it names as a step. {@code StopPolicy} is not yet one of its parts (T4-MF step 2).
+     * or a file; what it wants done it names as a step.
      */
     @Test
     void aStrategyOnlyProposes() {
@@ -249,7 +249,6 @@ class ArchitectureRulesTest {
 
     static ArchRule strategyRule() {
         var rule = noClasses().that().resideInAnyPackage(ROOT + ".core.engine..", ROOT + ".core.deliberation..")
-                .and().haveNameNotMatching(".*\\.StopPolicy(\\$.*)?")
                 .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".run.CycleContextData")
                 .orShould().dependOnClassesThat().resideInAPackage(ROOT + ".kernel..");
         for (String writer : List.of(".goal.GoalCommands", ".goal.GoalProgression", ".goal.WorkItemIntake",

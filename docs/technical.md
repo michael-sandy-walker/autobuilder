@@ -74,7 +74,7 @@ Packages, by responsibility:
 next; without it, cycles run on request (`POST /autobuilder/cycle`, `POST /autobuilder/evolve`). It holds the run's
 state between cycles (the carried `CycleContextData`, the pause) and applies what each cycle reports back.
 `CycleCoordinator` runs one cycle in order: the previous cycle's result (halt, goal fulfilled, the exhaustion ladder,
-the stagnation breaker -- `StopPolicy` decides, `RecoveryCoordinator` rewinds), the cycle boundary, the executor,
+the stagnation breaker -- the strategy's `Continuation` decides, `RecoveryCoordinator` rewinds), the cycle boundary, the executor,
 and the work after it. Before the first cycle, `ProjectLifecycle` and `StartModeService` decide whether the run may
 begin at all (section 10).
 

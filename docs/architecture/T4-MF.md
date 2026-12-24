@@ -66,3 +66,16 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
   input of a step is built by the coordinator of the capability named, not by the strategy. The engine asks, `CycleSteps`
   carries out. Raising a build repair before a strategy chooses is the host's now. The frozen-state reports are the same.
   Not yet: a step that stops the run (step 2 brings its first user).
+- 2026-12-24: step 2 built. A strategy has two halves: `ExecutionStrategy` inside a cycle, `Continuation` between
+  cycles, both chosen by `autobuilder.engine.strategy`. `AdaptiveContinuation` holds the streaks, the stagnation
+  breaker's threshold, the retry and give-up answers and the requests for another plan; it reads a `StrategyView` and
+  returns a `Stop`, a `Recovery` or signals, which `CycleCoordinator` applies. Two deviations from the target above:
+  - **Not every stop is the strategy's.** A withdrawn verifier, criteria judge or test writer, a requirement no test
+    answers, an unresolved diagnosis, the model endpoint away: these hold whichever strategy runs, so they stay in
+    `StopPolicy`, now in `core.service`. The convergence brake (`RootConvergenceTracker`) stays its own owner (T4-MC).
+  - **"Stop the run" is no `Step`.** Every stop there is, is judged after a cycle or on the last cycle's result, after
+    work the engine does not see (the #NoDiff promotion). It is `Continuation`'s answer; a step type would have no user.
+  - **Tuning:** the signal-decay parameters are read only by the adaptive strategy, the start windows included
+    (`ExecutionStrategy.startCycle`, `StartSignals`). The store itself is read-only configuration other owners read too
+    (acceptance floors, escalation thresholds), so it stays where it is.
+  - The breaker's state is still a flag on the cycle's context, because planner, deliberation and interpretation read it.

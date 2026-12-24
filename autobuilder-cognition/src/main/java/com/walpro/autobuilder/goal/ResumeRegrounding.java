@@ -17,7 +17,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
  *       on the entity for restarts INSIDE a run. Across a run boundary they are the parent's brakes (reset decision
  *       table: default RESET). The first field resume (2026-07-17 run 3) starved evolution for 21 cycles because the
  *       parent's restored REPETITION_DETECTED/DIVERGENCE_REQUEST requests suppressed the cycle-start window seeding
- *       ({@code CycleStartSignalSeeder} correctly abstains while any carrier is non-empty).</li>
+ *       ({@code ExecutionStrategy.startCycle} correctly abstains while any carrier is non-empty).</li>
  * </ul>
  * Called once, by the resume of a kernel lineage in {@code ProjectLifecycle}.
  */

@@ -41,14 +41,14 @@ class CycleContextCoordinatorTest {
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private DefaultProjectStructureSummarizer projectStructureSummarizer;
     @Mock private ContextLineageTracker lineageTracker;
-    @Mock private CycleStartSignalSeeder cycleStartSignalSeeder;
+    @Mock private com.walpro.autobuilder.core.engine.ExecutionStrategy strategy;
     @Mock private EvaluationGraphFacade evaluationGraphFacade;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
 
     @Test
     void prepareRuntimeContext_carriesRecentEvolutionFingerprintsFromPrevious() throws IOException {
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -62,7 +62,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         CycleContextData previous = CycleContextData.builder()
@@ -88,7 +88,7 @@ class CycleContextCoordinatorTest {
         // New subgoal entity has no persisted signals → subgoal-scoped signals from the previous
         // context must be absent; structural signals must pass through unchanged.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -107,7 +107,7 @@ class CycleContextCoordinatorTest {
         // New subgoal has no previously persisted signals
 
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         CycleContextData previous = CycleContextData.builder()
@@ -139,7 +139,7 @@ class CycleContextCoordinatorTest {
     void prepareRuntimeContext_restoresSubgoalScopedSignalsFromEntity() throws IOException {
         // Entity has STAGNATION persisted → it is restored regardless of what the carried context had.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -161,7 +161,7 @@ class CycleContextCoordinatorTest {
                         com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.5, 0.2))));
 
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Previous context has no subgoal-scoped signals (e.g. first run after restart)
@@ -184,7 +184,7 @@ class CycleContextCoordinatorTest {
         // subgoal, or isAcceptedNotMergedAttempt will find the old ACCEPTED+unmerged attempt in
         // Neo4j and permanently block evolution on the incoming subgoal.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -201,7 +201,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getGoalMetadataInt(newSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(newSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         CycleContextData previous = CycleContextData.builder()
@@ -220,7 +220,7 @@ class CycleContextCoordinatorTest {
     void prepareRuntimeContext_preservesLastAttemptIdWhenSubgoalUnchanged() throws IOException {
         // T1-BS: lastAttemptId must be preserved when the subgoal has NOT changed.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -237,7 +237,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getGoalMetadataInt(sameSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(sameSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         CycleContextData previous = CycleContextData.builder()
@@ -258,7 +258,7 @@ class CycleContextCoordinatorTest {
         // currentSubGoalId to the next subgoal, so subgoalChanged() returns false (same ID) — but
         // the lastAttemptId still belongs to the completed subgoal and must be cleared.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -275,7 +275,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getGoalMetadataInt(promotedSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(promotedSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         // previous already has currentSubGoalId = "sg-b" (promotion happened last cycle),
@@ -300,7 +300,7 @@ class CycleContextCoordinatorTest {
         // autoComplete promotes the root to COMPLETED, GOAL_EXHAUSTED should be emitted (so the
         // loop halts) and ROLE_PLANNER must NOT be raised.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -314,7 +314,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Simulate autoCompleteRootIfSatisfied promoting root to COMPLETED.
@@ -338,7 +338,7 @@ class CycleContextCoordinatorTest {
         // the T1-AD/B re-plan attempt. This preserves the legacy recovery path for genuine
         // exhaustion gaps where the planner does need to inject more work.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -352,7 +352,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         // autoComplete is a no-op (root has children that aren't all terminal).
@@ -369,7 +369,7 @@ class CycleContextCoordinatorTest {
     @Test
     void prepareRuntimeContext_initializesRecentEvolutionFingerprintsToEmptyListWhenNoPrevious() throws IOException {
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalProgression, projectStructureSummarizer, lineageTracker, strategy, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -383,7 +383,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
-        when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(strategy.startCycle(any())).thenAnswer(inv -> inv.<com.walpro.autobuilder.run.StrategyView>getArgument(0).signals());
         when(lineageTracker.enrichLineage(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         Optional<CycleContextData> outOpt = sut.prepareRuntimeContext(null);

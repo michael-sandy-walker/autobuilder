@@ -21,8 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * - score.merge-acceptance-floor      (DeterministicScoreHeuristic, EvaluationInterpreter)
  * - score.subgoal-closure             (SubGoalFulfillmentHeuristic)
  * - score.plateau-override-floor      (SubGoalFulfillmentHeuristic)
- * - signal-decay.role-analysis.seed   (CycleStartSignalSeeder — birth decay authority)
- * - signal-decay.role-planner.seed    (CycleStartSignalSeeder)
+ * - signal-decay.role-analysis.seed   (AdaptiveExecutionStrategy — birth decay authority)
+ * - signal-decay.role-planner.seed    (AdaptiveExecutionStrategy, the start windows)
  * - signal-decay.reinforce-default    (AdaptiveExecutionStrategy — the ratchet floor:
  *   Signal.reinforce keeps the MINIMUM decay, so this and the seed values are the effective
  *   per-role decay; later re-emissions with larger constants are min'd away)

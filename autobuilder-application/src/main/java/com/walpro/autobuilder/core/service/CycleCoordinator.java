@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.core.engine.StopPolicy;
+import com.walpro.autobuilder.core.engine.Continuation;
+import com.walpro.autobuilder.core.engine.Stop;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
@@ -31,10 +32,10 @@ import com.walpro.autobuilder.run.build.BuildOutcome;
 
 /**
  * T4-MC step 5c: one cycle, in order. First the previous cycle's result, judged at the start of this one: the halt and
- * the goal fulfilled, the exhaustion ladder, the stagnation breaker ({@link StopPolicy} decides, {@link
+ * the goal fulfilled, the exhaustion ladder, the stagnation breaker ({@link Continuation} decides, {@link
  * RecoveryCoordinator} rewinds, the goal package applies). Then the switches before a cycle (the LLM breaker, the
  * scheduler switch), the cycle boundary and the context, the execution ({@link CycleExecutor}), and the work after it:
- * the #NoDiff promotion, the halts {@code StopPolicy} raises, the convergence brake and the rewind when the run grinds,
+ * the #NoDiff promotion, the stops the strategy and {@link StopPolicy} decide, the convergence brake and the rewind when the run grinds,
  * consolidation, the score plateau, the snapshot, the checkpoint, the log and the preserve as the run goes on.
  *
  * <p>The run's state is {@link RunCoordinator}'s, which calls {@link #run} with the carried context and whether the run
@@ -64,7 +65,10 @@ public class CycleCoordinator {
     /** T4-MC step 3: how the run begins, Continue, the root goal, the reset on disk, the project journal. */
     private final ProjectLifecycle lifecycle;
 
-    /** T4-MC step 5a: whether the run goes on after a cycle; the cycle applies what it decides. */
+    /** Whether the run goes on, as its strategy judges it; the cycle applies what it decides. */
+    private final Continuation continuation;
+
+    /** The stops that hold whichever strategy runs. */
     private final StopPolicy stopPolicy;
 
     /** T4-MC step 4: the rewinds inside a cycle and the preserve as the run goes on. */
@@ -343,12 +347,12 @@ public class CycleCoordinator {
     }
 
     /** Applies a stop decision: the pause event once, the goal marked exhausted when the decision says so, the pause. */
-    private CycleContextData halt(CycleContextData context, StopPolicy.Halt halt) {
-        announce(halt.reason(), halt.streak());
-        if (halt.exhausts()) context = context.withGoalExhaustedReason(halt.reason());
-        return context.withPausedReason(halt.reason());
+    private CycleContextData halt(CycleContextData context, Stop stop) {
+        log.error(stop.explanation());
+        announce(stop.reason(), stop.streak());
+        if (stop.exhausts()) context = context.withGoalExhaustedReason(stop.reason());
+        return context.withPausedReason(stop.reason());
     }
-
 
     /**
      * T4-MC: the cycle boundary, so that reading the cycle's context changes nothing. An interrupted publication
@@ -448,9 +452,9 @@ public class CycleCoordinator {
 
                     // T1-AR Fix 2: a subgoal that produced a successful merge in the just-completed
                     // cycle must not be given up. Clear the exhaustion signal and continue.
-                    // T1-BY: cap postponement (StopPolicy.MAX_POSTPONED_GIVE_UPS) to prevent a plateau-merging
+                    // T1-BY: cap postponement (the strategy says how often) to prevent a plateau-merging
                     // subgoal from becoming immortal. After the cap is hit, let the give-up proceed.
-                    if (context.merged() && stopPolicy.postponeGiveUp(subGoalId,
+                    if (context.merged() && continuation.postponeGiveUp(subGoalId,
                             goalTree.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS))) {
                         goalCommands.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
                         context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
@@ -474,7 +478,7 @@ public class CycleCoordinator {
                             exhaustedGoal == null ? Map.of() : goalTree.getCriteriaPassStatus(exhaustedGoal), context);
                     if (exhausted instanceof ClosureEvaluator.Exhausted.Met) {
                         log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).", subGoalId);
-                        stopPolicy.stagnationReset();
+                        continuation.subgoalFulfilled();
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                         goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
@@ -498,7 +502,7 @@ public class CycleCoordinator {
                         log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
                                 verified.size(), subGoalId);
                         bankVerifiedCriteria(subGoalId, context, verified);
-                        stopPolicy.stagnationReset();
+                        continuation.subgoalFulfilled();
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                         goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
@@ -525,11 +529,11 @@ public class CycleCoordinator {
                         // named). The exhaustion counter still increments — the runaway brake
                         // must see re-scopes the same as give-ups; at the cap the give-up wins.
                         boolean truePartial = verified.containsValue(true) && verified.containsValue(false);
-                        if (truePartial && stopPolicy.mayRestructure()) {
+                        if (truePartial && continuation.mayRestructure()) {
                             java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                             var residueId = goalProgression.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
-                                stopPolicy.restructured();
+                                continuation.restructured();
                                 lastEvaluatedScore = Double.NaN;
                                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU)
                                         .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
@@ -553,7 +557,7 @@ public class CycleCoordinator {
                     // not a constant. EXTRA-origin subgoals skip this (absorbed at closure anyway).
                     if (subGoalId != null
                             && !goalTree.isExtraOriginSubgoal(subGoalId)) {
-                        if (stopPolicy.retry(subGoalId, goalTree.countUnmetCriteria(subGoalId))) {
+                        if (continuation.retry(subGoalId, goalTree.countUnmetCriteria(subGoalId))) {
                             goalCommands.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                             lastEvaluatedScore = Double.NaN;
                             context = context.withPlateauCycles(0)
@@ -575,11 +579,11 @@ public class CycleCoordinator {
                     // divides nothing. Counts toward the exhaustion runaway brake exactly like
                     // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
                     // subgoals are not divided (absorbed at closure anyway).
-                    if (stopPolicy.mayRestructure() && !goalTree.isExtraOriginSubgoal(subGoalId)) {
+                    if (continuation.mayRestructure() && !goalTree.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                         java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
                         if (!childIds.isEmpty()) {
-                            stopPolicy.restructured();
+                            continuation.restructured();
                             lastEvaluatedScore = Double.NaN;
                             log.warn("T2-EJ: divided exhausted subgoal {} into {} per-criterion subgoals instead of giving up",
                                     subGoalId, childIds.size());
@@ -594,7 +598,7 @@ public class CycleCoordinator {
                         }
                     }
 
-                    var givenUp = stopPolicy.givenUp(subGoalId);
+                    var givenUp = continuation.givenUp(subGoalId);
                     lastEvaluatedScore = Double.NaN;
                     context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
 
@@ -622,9 +626,7 @@ public class CycleCoordinator {
                                 .consumeRequest(BasicSignals.LOW_CONFIDENCE)
                                 .withStagnationCircuitBreakerActive(false)
                                 .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                        if (!context.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.50)) {
-                            context = context.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "exhaustion-recovery", ChannelRequest.horizonFromDecay(1.0, 0.20)));
-                        }
+                        context = context.with(continuation.afterGiveUp(context));
                     }
                 }
                 case GOAL_EXHAUSTED -> {
@@ -647,10 +649,10 @@ public class CycleCoordinator {
                     if (context.currentSubGoalId() != null) {
                         goalCommands.incrementGoalMetadataInt(context.currentSubGoalId(), com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                     }
-                    // T1-AH: the stagnation circuit breaker and its runaway (StopPolicy judges, this applies).
-                    var stagnation = stopPolicy.afterStagnatingCycle(context);
-                    if (stagnation == StopPolicy.Stagnation.NO_SUBGOAL) break;
-                    if (stagnation == StopPolicy.Stagnation.VERIFY_BEFORE_HALT) {
+                    // T1-AH: the stagnation circuit breaker and its runaway (the strategy judges, this applies).
+                    var asked = continuation.afterStagnatingCycle(context);
+                    if (asked.stop().isPresent()) {
+                        Stop stop = asked.stop().get();
                         // T2-EO: verify-before-pause at the stagnation-runaway edge — the third
                         // pause edge, and the only one that halted WITHOUT asking "is the stuck
                         // work actually done?" (T4-I and T1-EI both already run this rescue).
@@ -665,7 +667,7 @@ public class CycleCoordinator {
                         if (verify.madeProgress()) {
                             log.info("T2-EO: verify-before-pause broke the stagnation runaway (rootCompleted={}, promoted={}) — not halting.",
                                     verify.rootCompleted(), verify.promoted());
-                            stopPolicy.stagnationRescued();
+                            continuation.rescued(stop);
                             context = context.withStagnationCircuitBreakerActive(false);
                             break;
                         }
@@ -673,23 +675,16 @@ public class CycleCoordinator {
                         // tool package this artifact? One home, both halt edges.
                         if (preHaltPackagingCheck.rescueIfNotPackageable(context.cycleName())) {
                             log.info("T2-EQ: the artifact does not package — repair work item injected at the stagnation-runaway edge; not halting.");
-                            stopPolicy.stagnationRescued();
+                            continuation.rescued(stop);
                             context = context.withStagnationCircuitBreakerActive(false);
                             break;
                         }
-                        context = context
-                                .withStagnationCircuitBreakerActive(true)
-                                .withPausedReason(stopPolicy.stagnationHalt());
+                        log.error(stop.explanation());
+                        context = context.withStagnationCircuitBreakerActive(true).withPausedReason(stop.reason());
                         return outcome(context);
                     }
-                    if (stagnation == StopPolicy.Stagnation.BREAKER) {
-                        context = context.withStagnationCircuitBreakerActive(true);
-                    }
-
-                    if (!context.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.50)) {
-                        context = context.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "stagnation-recovery", ChannelRequest.horizonFromDecay(1.0, 0.20)));
-                    }
-                    context = context.issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "stagnation-recovery", ChannelRequest.horizonFromDecay(1.0, 0.10)));
+                    if (asked.breakerOn()) context = context.withStagnationCircuitBreakerActive(true);
+                    context = context.with(asked.signals());
                 }
                 case CONTINUE -> {
                     // next scheduled run
@@ -739,27 +734,27 @@ public class CycleCoordinator {
         // would be absent when the implementation arrived via a prior subgoal's deferred merge).
         context = promoteOnNoDiffOrRefuse(context);
 
-        // T1-EB, T1-EI, T4-ME, T6-U, T4-EU: the stop decisions taken after a cycle (StopPolicy judges, this applies).
-        Optional<StopPolicy.Halt> deadlock = stopPolicy.afterBuildBlockedCycle(context);
-        if (deadlock.isPresent()) context = halt(context, deadlock.get());
-        if (stopPolicy.afterPlannerOutput(context) == StopPolicy.PlannerStall.VERIFY_BEFORE_HALT) {
+        // The stop decisions taken after a cycle: the strategy's (T1-EB, T1-EI), then those of every strategy (T4-ME,
+        // T6-U, T4-EU).
+        Optional<Stop> stop = continuation.afterCycle(context);
+        if (stop.isPresent()) {
             // T2-EH: verify-before-pause -- same discipline as the T4-I brake. The planner-empty spiral also abandons
             // a possibly-near-complete artifact unverified; re-verify the active subgoals against the current code and
             // try root completion before halting.
-            var verify = goalProgression.verifyAndPromoteBeforePause(context);
-            if (verify.madeProgress()) {
-                log.info("T2-EH: verify-before-pause broke the planner-empty stall (rootCompleted={}, promoted={}) — not halting.",
-                        verify.rootCompleted(), verify.promoted());
-                stopPolicy.plannerStallBroken();
+            var verify = stop.get().lastLook() ? goalProgression.verifyAndPromoteBeforePause(context) : null;
+            if (verify != null && verify.madeProgress()) {
+                log.info("T2-EH: verify-before-pause broke the stop ({}; rootCompleted={}, promoted={}) — not halting.",
+                        stop.get().reason(), verify.rootCompleted(), verify.promoted());
+                continuation.rescued(stop.get());
             } else {
-                context = halt(context, stopPolicy.plannerStallHalt());
+                context = halt(context, stop.get());
             }
         }
-        Optional<StopPolicy.Halt> withdrawn = stopPolicy.checkWithdrawn(context);
+        Optional<Stop> withdrawn = stopPolicy.checkWithdrawn(context);
         if (withdrawn.isPresent()) context = halt(context, withdrawn.get());
-        Optional<StopPolicy.Halt> unanswerable = stopPolicy.unanswerableAtClosure(context);
+        Optional<Stop> unanswerable = stopPolicy.unanswerableAtClosure(context);
         if (unanswerable.isPresent()) context = halt(context, unanswerable.get());
-        Optional<StopPolicy.Halt> unresolved = stopPolicy.unresolvedDiagnosis(context);
+        Optional<Stop> unresolved = stopPolicy.unresolvedDiagnosis(context);
         if (unresolved.isPresent()) context = halt(context, unresolved.get());
 
         // T4-I (root-scoped slice): convergence brake — activity without convergence. Unlike the
@@ -795,7 +790,7 @@ public class CycleCoordinator {
         context = trackScorePlateau(context);
 
         if (context.merged()) {
-            stopPolicy.merged(); // T2-EI slice 1b: a merge means progress — also refreshes the retry budgets
+            continuation.merged(); // T2-EI slice 1b: a merge means progress — also refreshes the retry budgets
             if (context.stagnationCircuitBreakerActive()) {
                 log.info("Merge detected — resetting stagnation circuit breaker.");
                 context = context.withStagnationCircuitBreakerActive(false);
@@ -878,7 +873,7 @@ public class CycleCoordinator {
                 log.info("Evolution noOp — #NoDiff implies current output satisfies all criteria. Promoting to FULFILLED (subGoalId={}).", noOpSubGoalId);
                 // The disagreement is over: this promotion was allowed to proceed.
                 context = context.withNoDiffRefusalStreak(0);
-                stopPolicy.stagnationReset();
+                continuation.subgoalFulfilled();
                     lastEvaluatedScore = Double.NaN;
                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                 // Route through transitionGoal so banking the acceptance criteria is

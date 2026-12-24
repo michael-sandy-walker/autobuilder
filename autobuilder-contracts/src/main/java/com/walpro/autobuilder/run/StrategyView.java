@@ -5,6 +5,8 @@ import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
+import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 
@@ -37,6 +39,10 @@ public interface StrategyView {
 
     ProjectDiffResult projectDiff();
 
+    PlannerOutcome plannerOutcome();
+
+    List<String> skippedGoals();
+
     EvolutionOutcome evolutionOutcome();
 
     EvolutionOutcome lastEvolutionOutcome();
@@ -47,7 +53,11 @@ public interface StrategyView {
 
     Double lastScore();
 
+    MutationAcceptanceState mutationState();
+
     boolean merged();
+
+    boolean rolledBackThisCycle();
 
     boolean subgoalPromoted();
 

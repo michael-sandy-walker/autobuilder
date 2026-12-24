@@ -75,7 +75,7 @@ public final class Settings {
             // every part the builder wired reads the same settings
             set(RunCoordinator.class, run, replaced);
             set(com.walpro.autobuilder.core.service.CycleCoordinator.class, Run.cycleOf(run), replaced);
-            set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(run), replaced);
+            set(com.walpro.autobuilder.core.engine.AdaptiveContinuation.class, Run.continuationOf(run), replaced);
             set(com.walpro.autobuilder.core.service.RecoveryCoordinator.class, Run.recoveryOf(run), replaced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);

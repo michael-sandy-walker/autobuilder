@@ -1,11 +1,13 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.core.engine.StopPolicy;
+import com.walpro.autobuilder.core.engine.AdaptiveContinuation;
+import com.walpro.autobuilder.core.engine.Continuation;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import com.walpro.autobuilder.core.service.RecoveryCoordinator;
 import com.walpro.autobuilder.core.service.CycleCoordinator;
 import com.walpro.autobuilder.core.service.RunSettings;
+import com.walpro.autobuilder.core.service.StopPolicy;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -85,6 +87,8 @@ public final class RunBuilder {
             given.put(ProjectLifecycle.class,
                     construct(constructorOf(ProjectLifecycle.class), unused));
         }
+        // the default strategy's own judgement of going on, unless the test gave one
+        given.computeIfAbsent(Continuation.class, type -> new AdaptiveContinuation((RunSettings) given.get(RunSettings.class)));
         // T4-MC step 5a: a real stop policy from the same collaborators, unless the test gave one.
         if (!given.containsKey(StopPolicy.class)) {
             given.put(StopPolicy.class, construct(constructorOf(StopPolicy.class), unused));

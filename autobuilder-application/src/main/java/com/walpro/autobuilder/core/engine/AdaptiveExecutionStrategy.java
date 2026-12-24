@@ -73,10 +73,15 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
-    /** T4-J Phase 2: optional tuning-store hook for the re-grant decay-equivalent (see below). */
+    /** T4-J Phase 2: optional; the decay-equivalents of the start windows and of a re-grant. */
     @Setter
     @Autowired(required = false)
     private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
+
+    @Override
+    public Signals startCycle(StrategyView cycle) {
+        return StartSignals.seedIfEmpty(cycle, tuningParameterStore);
+    }
 
     /** Requests and windows age every cycle, also one that ran nothing; only a cycle that ran can have been idle. */
     @Override

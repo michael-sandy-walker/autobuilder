@@ -35,7 +35,7 @@ public class CycleContextCoordinator {
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final DefaultProjectStructureSummarizer projectStructureSummarizer;
     private final ContextLineageTracker lineageTracker;
-    private final CycleStartSignalSeeder cycleStartSignalSeeder;
+    private final com.walpro.autobuilder.core.engine.ExecutionStrategy strategy;
     private final EvaluationGraphFacade evaluationGraphFacade;
     private final AbandonedGoalQueryService abandonedGoalQueryService;
 
@@ -222,7 +222,7 @@ public class CycleContextCoordinator {
                         entityRequests.size(), subgoal != null ? subgoal.getId() : null);
             }
 
-            base = cycleStartSignalSeeder.seedIfEmpty(base);
+            base = base.with(strategy.startCycle(base));
 
             if (goal == null) {
                 base = base.grantWindow(ParticipationWindow.of("planner", 1.0, 0.1, "no root goal"));

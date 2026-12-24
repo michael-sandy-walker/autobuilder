@@ -1,11 +1,13 @@
 package com.walpro.autobuilder.config;
 
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
+import com.walpro.autobuilder.core.engine.AdaptiveContinuation;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.lifecycle.CycleSteps;
 import com.walpro.autobuilder.core.lifecycle.StepCoordinator;
+import com.walpro.autobuilder.core.service.RunSettings;
 import org.springframework.beans.factory.ObjectProvider;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
@@ -36,6 +38,13 @@ public class AgentEngineConfig {
     ) {
         return new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer,
                 signalAging);
+    }
+
+    /** The default strategy's other half; another strategy brings its own, on the same name. */
+    @Bean
+    @ConditionalOnProperty(name = "autobuilder.engine.strategy", havingValue = "adaptive", matchIfMissing = true)
+    public AdaptiveContinuation adaptiveContinuation(RunSettings settings) {
+        return new AdaptiveContinuation(settings);
     }
 
     @Bean

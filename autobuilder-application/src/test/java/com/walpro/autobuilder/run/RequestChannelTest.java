@@ -8,7 +8,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.core.lifecycle.CycleStartSignalSeeder;
+import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 /**
  * T4-BZ-3: the typed request channel — issue/raise/consume/tick semantics, the migration
  * bridge on CycleContextData, and the decay-implied expiry horizons (1:1 equivalence pins).
@@ -214,19 +214,19 @@ class RequestChannelTest {
 
     @Test
     void seeder_treatsOpenRequestsAsCarryOver() {
-        CycleStartSignalSeeder seeder = new CycleStartSignalSeeder();
+        var strategy = new AdaptiveExecutionStrategy(null, null, null, null);
         CycleContextData withRequest = CycleContextData.builder()
                 
                 .currentGoalId("g1")
                 .build()
                 .issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "carry", 5));
-        CycleContextData seeded = seeder.seedIfEmpty(withRequest);
+        var seeded = strategy.startCycle(withRequest);
         assertThat(seeded.windows().isEmpty()).as("open request = carry-over, no re-seed").isTrue();
 
         CycleContextData bare = CycleContextData.builder()
                 
                 .currentGoalId("g1")
                 .build();
-        assertThat(seeder.seedIfEmpty(bare).windows().isEmpty()).as("bare context seeds windows").isFalse();
+        assertThat(strategy.startCycle(bare).windows().isEmpty()).as("bare context seeds windows").isFalse();
     }
 }

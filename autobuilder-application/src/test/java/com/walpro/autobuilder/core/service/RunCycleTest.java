@@ -269,7 +269,7 @@ class RunCycleTest {
         // the subgoal is given up as before.
         when(goalPlannerService.countUnmetCriteria("sub-1")).thenReturn(1);
         // Pre-seed one used retry so this exhaustion (used=2) exceeds the budget of 1.
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+        Run.continuationOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.Continuation.Counters(
                 0, 0, 0, 0, java.util.Map.of("sub-1", 1)));
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
@@ -292,7 +292,7 @@ class RunCycleTest {
         // The budget is relative ([[feedback-relative-thresholds]]): a subgoal with 3 unmet
         // criteria gets a 3rd fresh attempt where a 1-criterion subgoal would already give up.
         when(goalPlannerService.countUnmetCriteria("sub-1")).thenReturn(3);
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+        Run.continuationOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.Continuation.Counters(
                 0, 0, 0, 0, java.util.Map.of("sub-1", 2))); // this exhaustion is attempt 3 of budget 3
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
@@ -403,7 +403,7 @@ class RunCycleTest {
     void runAutobuilderCycle_whenSubgoalExhausted_divideOnExhaustion_atRunawayCap_givesUp() {
         // T2-EJ: division counts toward the exhaustion runaway brake like the residue path —
         // at the cap the give-up wins and division is not even attempted.
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+        Run.continuationOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.Continuation.Counters(
                 0, 0, 0, 4, java.util.Map.of())); // max default 5 → 4+1 not < 5
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
@@ -1026,7 +1026,7 @@ class RunCycleTest {
 
         CycleContextData stored = getStoredContext();
         assertThat(DerivedFacts.systemPaused(stored)).isTrue();
-        assertThat(stored.goalExhaustedReason()).isEqualTo(com.walpro.autobuilder.core.engine.StopPolicy.UNANSWERABLE_HALT);
+        assertThat(stored.goalExhaustedReason()).isEqualTo(com.walpro.autobuilder.core.service.StopPolicy.UNANSWERABLE_HALT);
     }
 
     // --- T4-ME: nobody may verify a tree ---
@@ -1041,7 +1041,7 @@ class RunCycleTest {
         autobuilderService.tick();
 
         CycleContextData stored = getStoredContext();
-        assertThat(stored.pausedReason()).isEqualTo(com.walpro.autobuilder.core.engine.StopPolicy.VERIFIER_WITHDRAWN);
+        assertThat(stored.pausedReason()).isEqualTo(com.walpro.autobuilder.core.service.StopPolicy.VERIFIER_WITHDRAWN);
         assertThat(stored.goalExhaustedReason()).isNull();
     }
 
@@ -1230,7 +1230,7 @@ class RunCycleTest {
         // verification would confirm. The rescue promoting ANY subgoal must avert the pause.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9, 0, java.util.Map.of()));
+        Run.continuationOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.Continuation.Counters(0, 0, 9, 0, java.util.Map.of()));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 2));
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
@@ -1241,7 +1241,7 @@ class RunCycleTest {
 
         verify(goalProgression).verifyAndPromoteBeforePause(any());
         verify(cycleExecutor).runCycle(any()); // the loop kept going instead of pausing
-        assertThat(Run.stopPolicyOf(autobuilderService).counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
+        assertThat(Run.continuationOf(autobuilderService).counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
     }
 
     @Test
@@ -1250,7 +1250,7 @@ class RunCycleTest {
         // rescue must not weaken the brake, only stop it firing over completed work.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9, 0, java.util.Map.of()));
+        Run.continuationOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.Continuation.Counters(0, 0, 9, 0, java.util.Map.of()));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 0));
 

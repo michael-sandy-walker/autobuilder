@@ -177,7 +177,7 @@ class RunRewindWiringTest {
         assertThat(rewindBeforeHalting(cycle("cycle-30", "user-pause")))
                 .as("a person asked the loop to stop; backing up to keep working overrides them")
                 .isFalse();
-        assertThat(rewindBeforeHalting(cycle("cycle-30", com.walpro.autobuilder.core.engine.StopPolicy.UNANSWERABLE_HALT)))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", com.walpro.autobuilder.core.service.StopPolicy.UNANSWERABLE_HALT)))
                 .as("T6-U: the frozen tests refuse any path the same way once its work is done")
                 .isFalse();
         assertThat(rewindBeforeHalting(cycle("cycle-30", "llm-circuit-breaker")))
@@ -313,8 +313,7 @@ class RunRewindWiringTest {
 
         assertThat(service.isPaused()).as("halted, as it was -- the fulfilled terminal is not run again").isTrue();
         assertThat((Boolean) ReflectionTestUtils.getField(service, "endReportWrittenThisEpisode")).isTrue();
-        assertThat(((com.walpro.autobuilder.core.engine.StopPolicy) ReflectionTestUtils.getField(service, "stopPolicy"))
-                .counters().consecutiveZeroWorkCycles()).isEqualTo(3);
+        assertThat(Run.continuationOf(service).counters().consecutiveZeroWorkCycles()).isEqualTo(3);
         assertThat(Double.isNaN((Double) ReflectionTestUtils.getField(Run.cycleOf(service), "lastEvaluatedScore"))).isTrue();
     }
 

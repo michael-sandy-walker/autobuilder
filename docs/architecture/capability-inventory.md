@@ -114,8 +114,8 @@ and stays out of the catalogue.
 
 - `AdaptiveExecutionStrategy`, `DeliberationService` with its proposer and validator, `DeliberationExecutionGate`,
   `ExecutionEligibilityExplainer`: which step next.
-- `StopPolicy`, `RewindPolicy`, `RootConvergenceTracker`: whether the run goes on, goes back or ends.
-- `GoalExhaustionDetector`, `EmptyDiffDetector`, `ScopeThrashSignalAnalyzer`, `CycleStartSignalSeeder`: readings and
+- `AdaptiveContinuation` (the strategy's), `StopPolicy` (what holds for every strategy), `RewindPolicy`, `RootConvergenceTracker`: whether the run goes on, goes back or ends.
+- `GoalExhaustionDetector`, `EmptyDiffDetector`, `ScopeThrashSignalAnalyzer`, `StartSignals`: readings and
   signals only the adaptive strategy needs.
 
 Three jobs still in `CycleExecutor` have no owner yet (T4-MC). Recommended: signal ticking and the livelock detector go

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.core.engine.StopPolicy;
+import com.walpro.autobuilder.core.engine.Continuation;
 import com.walpro.autobuilder.core.service.CycleCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import com.walpro.autobuilder.core.service.RecoveryCoordinator;
@@ -31,9 +31,9 @@ public final class Run {
         if (continued != null) org.springframework.test.util.ReflectionTestUtils.invokeMethod(run, "continuedFrom", continued);
     }
 
-    /** T4-MC step 5a: the stop policy the builder wired, to set or read its streaks. */
-    public static StopPolicy stopPolicyOf(RunCoordinator run) {
-        return (StopPolicy) field(run, "stopPolicy");
+    /** How the strategy goes on, as the builder wired it, to set or read its streaks. */
+    public static Continuation continuationOf(RunCoordinator run) {
+        return (Continuation) field(run, "continuation");
     }
 
     /** T4-MC step 4: the recovery coordinator the builder wired. */

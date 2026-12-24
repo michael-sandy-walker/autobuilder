@@ -63,7 +63,7 @@ class SubgoalRequirednessTest {
     void aNestedSubgoalIsRequiredWhenItsCriteriaAreStatedBySpecification() {
         Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
         Commands.of(service).addSubGoal("nested", "Fix the book controller's build", false, "top");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, true));
 
         Commands.of(service).setAcceptanceCriteria("nested", List.of("POST /books answers 201"));
 
@@ -73,7 +73,7 @@ class SubgoalRequirednessTest {
     @Test
     void aSubgoalWhoseEveryCriterionTheLoopAuthoredIsOptional() {
         Commands.of(service).addSubGoal("top", "Tidy the book controller", false, "root");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false, 2, false));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, false, 2, false));
 
         Commands.of(service).setAcceptanceCriteria("top", List.of("methods are short", "names are consistent"));
 
@@ -91,7 +91,7 @@ class SubgoalRequirednessTest {
     @Test
     void aGateWorkItemIsRequiredEvenWithAuthoredCriteria() {
         Commands.of(service).addSubGoal("item", "Make the package build", false, "root");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, false));
         Commands.of(service).setAcceptanceCriteria("item", List.of("the package builds"));
         assertThat(origin("item")).isEqualTo(SubgoalOrigin.EXTRA);
 
@@ -104,7 +104,7 @@ class SubgoalRequirednessTest {
     @Test
     void requirednessNeverRelaxesOnceWorkBegan() {
         Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, false));
         service.incrementGoalMergeCount("top");
 
         Commands.of(service).setAcceptanceCriteria("top", List.of("the code reads well"));
@@ -115,7 +115,7 @@ class SubgoalRequirednessTest {
     @Test
     void aDividedGoalCarriesItsCriterionsStampAndIsRequiredOnlyWhenTheSpecificationStatesIt() {
         Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true, 2, false));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, true, 2, false));
         Commands.of(service).setAcceptanceCriteria("top", List.of("POST /books answers 201", "the controller methods are short"));
         clearInvocations(grounding);
 
@@ -126,16 +126,16 @@ class SubgoalRequirednessTest {
         assertThat(origin(children.get(0))).as("a stated criterion").isEqualTo(SubgoalOrigin.REQUIRED);
         assertThat(origin(children.get(1))).as("only a criterion the loop wrote, whatever its source was")
                 .isEqualTo(SubgoalOrigin.EXTRA);
-        verify(grounding, never()).classifyGrounded(anyString(), anyList());
+        verify(grounding, never()).classifyGrounded(any(), anyString(), anyList());
     }
 
     @Test
     void aStatedCriterionStaysStatedWhenTheModelWouldNowAnswerOtherwise() {
         Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, true));
         Commands.of(service).setAcceptanceCriteria("top", List.of("POST /books answers 201"));
         // A second reading after the work failed would now call it the loop's own.
-        when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
+        when(grounding.classifyGrounded(any(), anyString(), anyList())).thenReturn(Map.of(1, false));
 
         var residue = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("top", List.of("POST /books answers 201"));
 

@@ -67,7 +67,8 @@ class BuiltInCapabilitiesTest {
                 new com.walpro.autobuilder.goal.BuiltInGoalEquivalence(model),
                 new com.walpro.autobuilder.goal.BuiltInTestWriter(model),
                 new com.walpro.autobuilder.goal.BuiltInTrialImplementer(model),
-                new com.walpro.autobuilder.goal.BuiltInTestReviewer(model));
+                new com.walpro.autobuilder.goal.BuiltInTestReviewer(model),
+                new com.walpro.autobuilder.agent.evaluation.BuiltInCriteriaGrounder(model));
 
         new BuiltInCapabilities(kernel, builtIns).install();
 
@@ -75,7 +76,7 @@ class BuiltInCapabilitiesTest {
         assertThat(state.capabilities().values()).extracting(c -> c.descriptor().id().value().name())
                 .containsExactlyInAnyOrder("planner", "evolution", "evaluation", "merge", "interpretation", "verification",
                         "criteria-judgement", "scope-review", "investigation", "goal-equivalence", "test-writing",
-                        "trial-implementation", "test-review");
+                        "trial-implementation", "test-review", "criteria-grounding");
         assertThat(state.capabilities().values()).allSatisfy(capability -> {
             assertThat(capability.eligibleAt(Instant.now())).isTrue();
             assertThat(capability.descriptor().verification()).contains(VerificationProcedure.CONTRACT_TEST);

@@ -611,6 +611,8 @@ public class GoalCommands {
             GoalEntity root = rootGoalEntity();
             if (root == null || specification() == null || specification().isBlank()) return null;
             Map<Integer, Boolean> grounded = criteriaGroundingService.classifyGrounded(
+                    new com.walpro.autobuilder.port.CapabilityRunner.Scope(tree.cycleContext != null
+                            ? tree.cycleContext.cycleName() : "goal-definition", List.of(g.getId(), root.getId())),
                     specification(), declared);
             if (grounded.isEmpty()) return null; // no answer — keep the SPEC default
             for (Map.Entry<Integer, Boolean> e : grounded.entrySet()) {

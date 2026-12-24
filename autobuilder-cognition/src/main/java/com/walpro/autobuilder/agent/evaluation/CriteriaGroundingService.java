@@ -1,27 +1,24 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.port.ModelPort;
-
+import com.walpro.autobuilder.build.EntryPointScan;
+import com.walpro.autobuilder.capability.api.CriteriaGroundingCapability;
+import com.walpro.autobuilder.capability.api.CriteriaGroundingCapability.Finding;
+import com.walpro.autobuilder.capability.api.CriteriaGroundingCapability.Verdict;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
-
-import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.port.Message;
-import lombok.RequiredArgsConstructor;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Spec-grounding check for acceptance criteria (run 19, 2026-07-07). The loop repeatedly killed
@@ -37,122 +34,91 @@ import java.util.regex.Pattern;
  * criteria remain visible to the work loop as guidance but cannot block root closure, burn retry
  * budget, or join the completion-verification set (see GoalPlannerService).
  *
- * <p>Abstain-safe: an empty result (LLM failure, unparseable answer) means "no answer" and
- * callers must leave the criteria at the SPEC default — grounding never fails open into
- * advisory when the model is down.
+ * <p>Abstain-safe: an empty result (the call failed, no usable answer, the capability withdrawn in the project
+ * journal) means "no answer" and callers must leave the criteria at the SPEC default — grounding never fails open into
+ * advisory. The loop then holds itself to more than it was asked, never to less, so nothing pauses for it.
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "memo of a structural check against the current tree — a restored tree must re-derive "
                 + "it")
 public class CriteriaGroundingService {
 
-    private static final Pattern ANSWER_LINE = Pattern.compile("(?m)^\\s*(\\d+)\\.\\s*([✓✗])");
-
-    private static final String SYSTEM_PROMPT = """
-            You check whether requirements are grounded in a project specification.
-
-            A requirement is GROUNDED (✓) when the specification states it or directly implies it.
-            A technical restatement of specified behaviour is grounded — e.g. a specified
-            "GET /items/{id} returns 404 when absent" grounds "the item lookup distinguishes
-            missing entities".
-
-            A requirement is NOT grounded (✗) when the specification neither states nor implies
-            it. Typical examples: internal type or naming choices the specification never mentions,
-            constraints carried over from a past build error, exact response wording the
-            specification does not demand, tests or tooling the specification never asks for.
-
-            Judge each requirement independently, only against the specification text. Answer
-            strictly in the requested format with no extra commentary.
-            """;
-
-    private final ModelPort llmClient;
+    private final CriteriaGroundingCapability grounder;
+    private final CapabilityRunner runner;
 
     /** In-memory result cache keyed by (specification digest, criterion text). */
     private final Map<String, Boolean> cache = new ConcurrentHashMap<>();
 
+    public CriteriaGroundingService(CriteriaGroundingCapability grounder, CapabilityRunner runner) {
+        if (!grounder.descriptor().contracts().contains(CriteriaGroundingCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Criteria grounder " + grounder.descriptor().reference()
+                    + " does not answer the criteria grounding contract " + CriteriaGroundingCapability.CONTRACT);
+        }
+        this.grounder = grounder;
+        this.runner = runner;
+    }
+
     /**
      * Classifies each criterion against the specification. Returns a map of 1-based criterion
      * index to grounded (true = stated/implied by the spec). An empty map means NO ANSWER —
-     * the caller must not treat it as "all authored" (abstain keeps the SPEC default).
+     * the caller must not treat it as "all authored" (abstain keeps the SPEC default); so does an
+     * index that is missing: a criterion the answer left out is asked about once more, then left open.
      */
-    public Map<Integer, Boolean> classifyGrounded(String specification, List<String> criteria) {
+    public Map<Integer, Boolean> classifyGrounded(CapabilityRunner.Scope scope, String specification, List<String> criteria) {
         if (specification == null || specification.isBlank()
                 || criteria == null || criteria.isEmpty()) {
             return Map.of();
         }
         String specDigest = digest(specification);
-
-        Map<Integer, Boolean> out = new LinkedHashMap<>();
-        List<String> uncached = new ArrayList<>();
-        List<Integer> uncachedIdx = new ArrayList<>();
-        for (int i = 0; i < criteria.size(); i++) {
-            Boolean hit = cache.get(specDigest + "|" + digest(criteria.get(i)));
-            if (hit != null) {
-                out.put(i + 1, hit);
-            } else {
-                uncached.add(criteria.get(i));
-                uncachedIdx.add(i + 1);
+        Map<Integer, Boolean> out = new TreeMap<>();
+        List<Integer> open = new ArrayList<>();
+        for (int i = 1; i <= criteria.size(); i++) {
+            String criterion = criteria.get(i - 1);
+            // Autobuilder's own sentence about a missing entry point; no specification is its author.
+            Boolean known = EntryPointScan.ENTRY_POINT_CRITERION.equals(criterion) ? Boolean.FALSE
+                    : cache.get(specDigest + "|" + digest(criterion));
+            if (known != null) out.put(i, known);
+            else open.add(i);
+        }
+        for (int round = 0; round < 2 && !open.isEmpty(); round++) {
+            List<Verdict> verdicts = ask(scope, specification, open.stream().map(i -> criteria.get(i - 1)).toList());
+            if (verdicts.isEmpty()) break;
+            List<Integer> leftOut = new ArrayList<>();
+            for (int k = 0; k < open.size(); k++) {
+                int index = open.get(k);
+                Finding finding = verdicts.get(k).finding();
+                if (finding == Finding.NOT_JUDGED) {
+                    leftOut.add(index);
+                    continue;
+                }
+                out.put(index, finding == Finding.STATED);
+                cache.put(specDigest + "|" + digest(criteria.get(index - 1)), finding == Finding.STATED);
             }
+            open = leftOut;
         }
-        if (uncached.isEmpty()) return out;
-
-        String response;
-        try {
-            List<Message> messages = List.of(
-                    new Message("system", SYSTEM_PROMPT),
-                    new Message("user", buildPrompt(specification, uncached)));
-            ResponseEntity<ChatResponse> r;
-            try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("criteria-grounding")) {
-                r = llmClient.ask(messages);
-            }
-            response = r.getBody() != null ? r.getBody().getFirstContent() : null;
-        } catch (Exception e) {
-            log.warn("criteria-grounding: LLM call failed ({}) — no answer, criteria keep the SPEC default", e.getMessage());
-            return Map.of();
-        }
-        if (response == null || response.isBlank()) return Map.of();
-
-        Map<Integer, Boolean> parsed = parse(response, uncached.size());
-        if (parsed.isEmpty()) {
-            log.warn("criteria-grounding: unparseable answer — criteria keep the SPEC default");
-            return Map.of();
-        }
-        for (Map.Entry<Integer, Boolean> e : parsed.entrySet()) {
-            int originalIdx = uncachedIdx.get(e.getKey() - 1);
-            out.put(originalIdx, e.getValue());
-            cache.put(specDigest + "|" + digest(criteria.get(originalIdx - 1)), e.getValue());
-        }
+        if (!open.isEmpty()) log.warn("criteria-grounding: {} of {} criterion(s) not judged — they keep the SPEC default", open.size(), criteria.size());
         return out;
     }
 
-    private static String buildPrompt(String specification, List<String> criteria) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("SPECIFICATION:\n").append(specification.strip()).append("\n\nREQUIREMENTS:\n");
-        for (int i = 0; i < criteria.size(); i++) {
-            sb.append(i + 1).append(". ").append(criteria.get(i)).append("\n");
+    /** One verdict per criterion, or none at all. */
+    private List<Verdict> ask(CapabilityRunner.Scope scope, String specification, List<String> criteria) {
+        var request = new CriteriaGroundingCapability.Request(specification, criteria, scope.cycle());
+        String why;
+        switch (runner.run(grounder, request, scope, answer -> answer instanceof CriteriaGroundingCapability.Judged)) {
+            case CapabilityResult.Failure<CriteriaGroundingCapability.Answer> failure -> why = failure.explanation();
+            case CapabilityResult.Success<CriteriaGroundingCapability.Answer> success -> {
+                if (success.output() instanceof CriteriaGroundingCapability.Judged judged) {
+                    if (judged.verdicts().size() == criteria.size()) return judged.verdicts();
+                    why = judged.verdicts().size() + " verdicts for " + criteria.size() + " criteria";
+                } else {
+                    why = ((CriteriaGroundingCapability.Unusable) success.output()).reason();
+                }
+            }
         }
-        sb.append("""
-
-                For EACH requirement, answer with exactly one line:
-                <requirement number>. ✓ <requirement text>   (when the specification states or directly implies it)
-                <requirement number>. ✗ <requirement text>   (when it does not)
-                """);
-        return sb.toString();
-    }
-
-    /** Parses {@code <n>. ✓/✗ …} lines; indices outside [1, criterionCount] are ignored. */
-    Map<Integer, Boolean> parse(String raw, int criterionCount) {
-        Map<Integer, Boolean> out = new LinkedHashMap<>();
-        Matcher m = ANSWER_LINE.matcher(raw);
-        while (m.find()) {
-            int idx = Integer.parseInt(m.group(1));
-            if (idx < 1 || idx > criterionCount) continue;
-            out.put(idx, "✓".equals(m.group(2)));
-        }
-        return out;
+        log.warn("criteria-grounding: no answer ({})", why);
+        return List.of();
     }
 
     private static String digest(String text) {

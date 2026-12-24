@@ -173,7 +173,7 @@ Smaller model roles, each a single question with a structured answer:
 - **scope review** (`DefaultSubgoalScopeGuard` over `BuiltInScopeReviewer`) -- whether a produced diff belongs to the
   subgoal it was made for; an answer that it does not blocks the progress from being applied (the planner, not the guard,
   reconciles);
-- **criteria grounding** (`CriteriaGroundingService`) -- whether each acceptance criterion is one the specification
+- **criteria grounding** (`CriteriaGroundingService` over `BuiltInCriteriaGrounder`) -- whether each acceptance criterion is one the specification
   states (`SPEC`) or one the loop added (`AUTHORED`), stamped per criterion (`CriteriaBinding`); authored criteria
   are advisory and cannot block closure;
 - **goal equivalence** (`GoalAdoptionService`) -- whether two goal descriptions name the same work, the one notion

@@ -2,6 +2,7 @@ package com.walpro.autobuilder.adapter;
 
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.capability.api.Capability;
+import com.walpro.autobuilder.capability.api.CriteriaGroundingCapability;
 import com.walpro.autobuilder.capability.api.CriteriaJudgementCapability;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;
 import com.walpro.autobuilder.capability.api.GoalEquivalenceCapability;
@@ -46,7 +47,8 @@ import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 /**
  * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer, investigator, goal comparison,
- * test writer, trial implementer, test reviewer -- in the project journal, beside the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
+ * test writer, trial implementer, test reviewer,
+ * criteria grounder -- in the project journal, beside the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
  * as long as this build runs and promoted.
  */
 @Component
@@ -63,9 +65,9 @@ public final class BuiltInCapabilities {
                                CriteriaJudgementCapability judge, ScopeReviewCapability scopeReviewer,
                                InvestigationCapability investigator, GoalEquivalenceCapability equivalence,
                                TestWritingCapability testWriter, TrialImplementationCapability trialImplementer,
-                               TestReviewCapability testReviewer) {
+                               TestReviewCapability testReviewer, CriteriaGroundingCapability grounder) {
         this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier, judge, scopeReviewer,
-                investigator, equivalence, testWriter, trialImplementer, testReviewer));
+                investigator, equivalence, testWriter, trialImplementer, testReviewer, grounder));
     }
 
     BuiltInCapabilities(ProjectKernel project, List<Capability<?, ?>> builtIns) {

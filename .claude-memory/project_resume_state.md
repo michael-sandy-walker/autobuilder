@@ -13,7 +13,7 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `084defec`. Suite 5,194 (32 skipped). No run live.
+- **Branch `kernel-model`.** Code head `0be3732b`. Suite 5,202 (32 skipped). No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
@@ -33,7 +33,8 @@ metadata:
 - **Criteria grounding done** (`8a2d60b6`), **T1-IJ fixed** (`51de1f08`, a kept import's requirements were stamped as the loop's own); suite 5,189; field `2026-12-24_09-34-56` GOAL_FULFILLED 23/23, 19 cycles, 19.8 min.
 - **Specification reading** (`a61b82b7`), **diagnosis and coverage review** (`8ad45a2c`) done as plain moves; suite 5,192; live checks in the T4-ME log.
 - **Input comparison done** (`084defec`, two contracts), so **T4-ME step 3 is done**; suite 5,194. Live run on a scratch project with an import: not fulfilled, paused by T4-EU on a defect the loop made itself (`POST /members` 400 for a duplicate); detail on the T4-ME ticket.
-- **Next:** T4-ME step 4 (the engine dispatches by the catalogue) with T4-MF step 1, per [T4-MF.md](../docs/architecture/T4-MF.md). T2-FY is filed, not to be fixed immediately; T1-IF stays open until a run shows its rule acting.
+- **T4-ME CLOSED**, **T4-MF step 1 done** (`0be3732b`), **T1-IF CLOSED** (seen in the field); suite 5,202; the four T4-MA drivers pass; fields `2026-12-24_12-12-21` (deadline, 23/23, 40 cycles) and `2026-12-24_13-05-13` (GOAL_FULFILLED 23/23, 12 cycles). Names: the role classes are `PlanningCoordinator`, `CandidateCoordinator`, `EvaluationCoordinator`, `IntegrationCoordinator`; old logs have the old ones.
+- **Next:** T4-MF step 2 per [T4-MF.md](../docs/architecture/T4-MF.md): the stop decisions, the stagnation breaker and tuning become the adaptive strategy's. T2-FY is filed, not to be fixed immediately.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

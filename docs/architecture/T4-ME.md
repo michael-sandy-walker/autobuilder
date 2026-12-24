@@ -527,3 +527,6 @@ one run of these 69 that kept an import; the order is still so in the code.
   closure's is an attempt. Old and new compared with scripted replies: 4,576 prompts, all answers the same. Live: a project
   brought into a scratch project; the conflict between "no HTTP" and a REST API found, four options offered. That run
   paused itself on a defect the loop had made in another endpoint. Nineteen capabilities are registered.
+- 2026-12-24: steps 4 and 5 done (`0be3732b`), every acceptance test holds; the ticket has the evidence line by line. The role
+  classes became the coordinators of the inventory. No wrapper of these moves is left. Isolation mode and required evidence in
+  the descriptor stay with T4-MM and T4-MG.

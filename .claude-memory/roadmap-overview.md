@@ -21,7 +21,7 @@
 - [x] `T1-IH` -- a checkpoint's carried context could not be read back (goal lists typed by an interface); rewinds refused for a week
 - [x] `T1-II` -- a goal for an application that does not stay up carries absolute paths, the user name, a timestamp and a process id
 - [x] `T1-IJ` -- what the operator asks for with an import counted as the loop's own addition, so its goal was optional
-- [ ] `T1-IF` -- a subgoal's closure is refused on a runtime defect that touches none of its own criteria; the stuck layer then pauses
+- [x] `T1-IF` -- a subgoal's closure is refused on a runtime defect that touches none of its own criteria; the stuck layer then pauses
 - [x] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
 - [x] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
 - [x] `T1-IC` -- the evolution prompt's CRITERIA PROGRESS block reads the criteria results one position off (criterion 1 always unmet)
@@ -607,7 +607,7 @@
 - [x] `T4-MC` -- Give run, cycle and attempt coordination explicit owners (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MD` -- Separate goal operations, planning and closure (reopened 2026-12-15 from the architecture review; closed 2026-12-18)
 - [ ] `T4-MW` -- The goal package's parts receive the cycle as an argument, not from the goal tree
-- [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
+- [x] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
 - [ ] `T4-MG` -- Make evaluation and acceptance one decision pipeline (reopened 2026-12-15 by T4-MR: the acceptance rule is supplied by the caller, not owned by the kernel)

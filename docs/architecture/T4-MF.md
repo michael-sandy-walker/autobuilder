@@ -61,3 +61,8 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
 
 - 2026-12-15: written.
 - 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).
+- 2026-12-24: step 1 done (`0be3732b`), with T4-ME step 4. A strategy gets a `StrategyView` and the names of the run's
+  capabilities, opens a `CyclePlan` and names one `Step` after another; its signals go back as a value (`Signals`). The typed
+  input of a step is built by the coordinator of the capability named, not by the strategy. The engine asks, `CycleSteps`
+  carries out. Raising a build repair before a strategy chooses is the host's now. The frozen-state reports are the same.
+  Not yet: a step that stops the run (step 2 brings its first user).

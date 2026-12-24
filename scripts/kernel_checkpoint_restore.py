@@ -305,7 +305,12 @@ def main():
             assert tail[:2] == ["IntegrationFailed", "IntegrationRecovered"], tail
             assert tail.count("IntegrationVerified") == 1, tail
             assert output_digests(project) == expected_files
-            assert goal_statuses(events(project)) == expected_goals
+            # The tick finishes the restore and then runs a cycle, which may rightly close a goal: the restore is judged by
+            # the journal as it left it, before the cycle's first attempt.
+            after = events(project)
+            finished = len(kept) + tail.index("IntegrationVerified")
+            cycle = next((n for n in range(finished, len(after)) if after[n]["eventType"] == "ExecutionRequested"), len(after))
+            assert goal_statuses(after[:cycle]) == expected_goals
             assert not (project / RESTORE_MARK).exists()
             report["eventsAppendedByRestartAndTick"] = tail
     finally:

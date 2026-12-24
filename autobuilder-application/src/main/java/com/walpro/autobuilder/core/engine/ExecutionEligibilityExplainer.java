@@ -48,8 +48,7 @@ public class ExecutionEligibilityExplainer {
         // roles (planner if no BUILD_FIX subgoal active; evolution/merge only
         // when current subgoal is BUILD_FIX) are eligible. Pre-empts all role-specific gating
         // below to ensure the system cannot advance feature work on a broken build.
-        if (buildBlock != null && buildBlock.isActive(ctx)
-                && !buildBlock.isEligible(role, ctx)) {
+        if (heldByBrokenBuild(role, ctx)) {
             blockers.add("build_blocked");
             return blockers;
         }
@@ -69,13 +68,7 @@ public class ExecutionEligibilityExplainer {
                     return blockers;
                 }
 
-                boolean hasSubGoal = ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank();
-                GoalView currentSubGoalEntity = goalTree.getCurrentSubGoal();
-                boolean hasCurrentSubGoalEntity = false;
-                if (hasSubGoal && currentSubGoalEntity != null) {
-                    hasCurrentSubGoalEntity = currentSubGoalEntity.getId().equals(ctx.currentSubGoalId());
-                }
-                if (!hasCurrentSubGoalEntity) {
+                if (!subGoalInWork(ctx)) {
                     blockers.add("missing subgoal");
                     return blockers;
                 }
@@ -169,14 +162,7 @@ public class ExecutionEligibilityExplainer {
                     return blockers;
                 }
 
-                boolean hasAnyVariant = false;
-                try {
-                    hasAnyVariant = fileVariantCollector.hasAnyVariant(ctx);
-                } catch (Exception ignored) {
-                    log.warn("Ignore message: " + ignored.getMessage(), ignored);
-                }
-
-                if (!hasAnyVariant) {
+                if (!hasAcceptedVariant(ctx)) {
                     blockers.add("missing variant");
                 }
 
@@ -237,6 +223,42 @@ public class ExecutionEligibilityExplainer {
                 blockers.add("unknown role gating");
                 return blockers;
             }
+        }
+    }
+
+    /**
+     * Whether there is anything for {@code role} to work on, from facts alone -- no window, no request. What a strategy
+     * without signals asks; {@link #canExecute} is the adaptive strategy's.
+     */
+    public boolean isPossible(String role, StrategyView ctx) {
+        if (heldByBrokenBuild(role, ctx)) return false;
+        return switch (role) {
+            case "planner" -> true;
+            case "evolution" -> !ctx.merged() && subGoalInWork(ctx)
+                    && !fileVariantCollector.hasPendingFor(ctx, ctx.currentSubGoalId());
+            case "evaluation" -> ctx.evolutionRanThisCycle() && ctx.projectDiff() != null;
+            case "merge" -> ctx.currentSubGoalId() != null && hasAcceptedVariant(ctx) && !DerivedFacts.subgoalScopeMismatch(ctx);
+            default -> false;
+        };
+    }
+
+    /** T1-DT: while the build is broken only its repair goes on. */
+    private boolean heldByBrokenBuild(String role, StrategyView ctx) {
+        return buildBlock != null && buildBlock.isActive(ctx) && !buildBlock.isEligible(role, ctx);
+    }
+
+    private boolean subGoalInWork(StrategyView ctx) {
+        if (ctx.currentSubGoalId() == null || ctx.currentSubGoalId().isBlank()) return false;
+        GoalView current = goalTree.getCurrentSubGoal();
+        return current != null && current.getId().equals(ctx.currentSubGoalId());
+    }
+
+    private boolean hasAcceptedVariant(StrategyView ctx) {
+        try {
+            return fileVariantCollector.hasAnyVariant(ctx);
+        } catch (Exception e) {
+            log.warn("Ignore message: " + e.getMessage(), e);
+            return false;
         }
     }
 

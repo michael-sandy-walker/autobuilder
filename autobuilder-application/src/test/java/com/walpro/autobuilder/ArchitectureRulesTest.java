@@ -247,6 +247,15 @@ class ArchitectureRulesTest {
                 .anySatisfy(v -> assertThat(v.toString()).contains("StrategyThatChangesAGoal").contains("CycleContextData"));
     }
 
+    /** T4-MF: which strategy runs is configuration; nothing else knows one by name. */
+    @Test
+    void onlyTheConfigurationNamesAStrategy() {
+        var rule = noClasses().that().resideOutsideOfPackages(ROOT + ".config..", ROOT + ".core.engine..")
+                .should().dependOnClassesThat().haveNameMatching(
+                        ".*\\.(AdaptiveExecutionStrategy|AdaptiveContinuation|WorkflowStrategy)(\\$.*)?");
+        assertThat(violations(List.of(rule), production)).isEmpty();
+    }
+
     static ArchRule strategyRule() {
         var rule = noClasses().that().resideInAnyPackage(ROOT + ".core.engine..", ROOT + ".core.deliberation..")
                 .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".run.CycleContextData")

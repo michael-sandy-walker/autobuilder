@@ -96,6 +96,11 @@ context and is the one place a step is carried out, by the `StepCoordinator` of 
 `PlanningCoordinator`, `CandidateCoordinator` (evolution), `EvaluationCoordinator`, `IntegrationCoordinator` (merge) --
 with the model calls attributed to that capability. The default, `AdaptiveExecutionStrategy`, is an explicit selection pass:
 
+A second strategy, `workflow` (`WorkflowStrategy`), takes the same steps in the same order every cycle -- plan when no
+subgoal is in work, evolve, evaluate, merge -- carries no signals from cycle to cycle and gives a subgoal up after
+`autobuilder.engine.workflow.cycles-per-subgoal` cycles. It is a yardstick for what the adaptive selection adds. Start a
+run of it with `--autobuilder.engine.strategy=workflow`.
+
 1. **Halt** -- a pause or a terminal fact ends the pass before it starts.
 2. **Candidates** -- `DeliberationService` decides which roles may run in this cycle (rule-based, no model call;
    `RuleBasedDeliberationProposer` proposes, `DefaultDeliberationValidator` validates, `DeliberationExecutionGate`

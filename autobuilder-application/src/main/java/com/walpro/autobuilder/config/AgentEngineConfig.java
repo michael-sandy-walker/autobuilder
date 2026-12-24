@@ -13,7 +13,9 @@ import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.ExecutionStrategy;
 import com.walpro.autobuilder.core.engine.SignalAging;
+import com.walpro.autobuilder.core.engine.WorkflowStrategy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,6 +47,15 @@ public class AgentEngineConfig {
     @ConditionalOnProperty(name = "autobuilder.engine.strategy", havingValue = "adaptive", matchIfMissing = true)
     public AdaptiveContinuation adaptiveContinuation(RunSettings settings) {
         return new AdaptiveContinuation(settings);
+    }
+
+    /** The plain workflow, both halves in one; see {@link WorkflowStrategy}. */
+    @Bean
+    @ConditionalOnProperty(name = "autobuilder.engine.strategy", havingValue = "workflow")
+    public WorkflowStrategy workflowStrategy(ExecutionEligibilityExplainer executionEligibilityExplainer, RunSettings settings,
+                                             @Value("${autobuilder.engine.workflow.cycles-per-subgoal:5}") int cyclesPerSubgoal) {
+        return new WorkflowStrategy(executionEligibilityExplainer, cyclesPerSubgoal, settings.maxSubgoalExhaustions(),
+                settings.zeroWorkLimit());
     }
 
     @Bean

@@ -80,3 +80,16 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
     (acceptance floors, escalation thresholds), so it stays where it is.
   - The breaker's state is still a flag on the cycle's context, because planner, deliberation and interpretation read it.
   - Evidence: Suite 5,204 (32 skipped); the four kernel drivers pass (outputs in `~/.autobuilder/kernel-drivers/2026-12-24_cf2547e9/`); field `2026-12-24_14-06-39` (firestarter v3) GOAL_FULFILLED 23/23, 27 cycles, 28 min, 17 merges. Seen in that run: a retry (1 of 3), one stagnating cycle with both recovery requests reaching the next cycle, one planner answer with nothing new. Not seen, tests only: the breaker coming on, a give-up, a stop.
+- 2026-12-24: step 3 built: `WorkflowStrategy`, both halves in one class because they share its one count (the cycles
+  each subgoal has used). Readings of the target design where it left room:
+  - **When it plans:** when no subgoal is in work, not when one lacks criteria. The planner adds subgoals only to an empty
+    backlog, so planning on an item without criteria would change nothing.
+  - **A retry is a cycle.** Every cycle that works on a subgoal counts, merged or not, unless it finishes the subgoal; so
+    a subgoal that merges for ever without closing ends too. After 5 (configurable) the subgoal is reported exhausted, and
+    the host's own check for finished work comes before the give-up, as for the adaptive strategy.
+  - **No signals:** every request and window is dropped when a cycle starts. Inside a cycle the capabilities still issue
+    and read them (evolution's divergent prompt after its own request, for one), and the host's handover of an exhausted
+    subgoal is a request too.
+  - **Shared with the adaptive strategy, so not part of a comparison:** the gates and the work items they raise, the
+    convergence brake and rewind, interpretation's text in the prompts, the stuck layer.
+- 2026-12-24: step 4 has nothing left to do: `runCycle(context, engine)` went with step 1.

@@ -328,7 +328,7 @@ is written once more (20 to 50 minutes).
 4. The suite, and a field run on `receiver-questions-withheld` (6 requirements, 40 claims, the smallest case): firestarter
    would not reach this code.
 
-## The criteria grounding contract (2026-12-24, drafted for the user's review; no code yet)
+## The criteria grounding contract (2026-12-24, R1-R6 accepted by the user, built)
 
 One question: does the specification state this criterion, or did the loop add it? Asked by `CriteriaGroundingService` when
 a goal gets its criteria, before any work on it. The answer is stored on the goal, per criterion, and is not asked again
@@ -380,6 +380,8 @@ one run of these 69 that kept an import; the order is still so in the code.
 - **R3: goals a check raised.** All 68 were called added, 65 of them for the same sentence, which Autobuilder wrote itself
   ("A class in the application sources declares a 'static void main' method"). *Recommended:* no model for these: the host
   answers "added", as for build repairs. Not for the criteria check, whose goals quote the specification.
+  **Built narrower:** only that one sentence is not asked. A goal another check raises may carry refuted criteria, which
+  can be the specification's own words.
 - **R4: a criterion the reply leaves out.** Not seen in these runs. *Recommended:* as in criteria judgement: asked once more
   by itself, then not judged, which counts as stated, as today.
 - **R5: an attempt or a look.** *Recommended:* an attempt, because the answer decides what a closure needs. With R3 that
@@ -507,3 +509,8 @@ one run of these 69 that kept an import; the order is still so in the code.
   For W5: a repaired implementation recovered three tests here, so 3 of 14 runs.
 - 2026-12-24: the user keeps the repaired implementations (W5). The criteria grounding contract drafted for review (R1-R6); found
   with it: an import's own requirements are judged before it counts as part of the specification.
+- 2026-12-24: step 3, criteria grounding, on its contract (`8a2d60b6`, suite 5,189): `BuiltInCriteriaGrounder`,
+  `CriteriaGroundingService` as the host. Old and new compared on the goals stored under `data/` with scripted replies: 690
+  prompts the same; the answers the same except where a call fails: answers remembered for the goal's other criteria are
+  now kept. R1 is T1-IJ (`51de1f08`). Field run `2026-12-24_09-34-56`: GOAL_FULFILLED, 23/23, 19 cycles; 11 requests, all
+  attempts. The remaining small capabilities follow as plain moves, without a draft each (the user).

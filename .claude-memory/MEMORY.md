@@ -108,6 +108,7 @@ How to work:
 - `feedback_options_before_building_and_stop_weak_batches.md`: real options before building; stop weak batches; prose, recommend, no lettered menu; read the area's ticket decisions before proposing a redesign. (reviewed 2026-11-07)
 - `feedback_a_question_is_not_a_work_order.md`: a plain question gets a plain answer; no scans/ticket edits/commits/plans unless asked (2026-11-18); nor a reordered plan (2026-12-17). (reviewed 2026-12-17)
 - `feedback_count_callers_before_recommending_a_cut.md`: map the call graph and count callers before recommending a refactoring order or how a value reaches its owner; withdraw with the true reason (2026-12-17). (reviewed 2026-12-17)
+- `feedback_plain_moves_need_no_review_round.md`: small T4-ME capabilities move without a draft round; ask only when behaviour changes, today's rule and the change told apart (2026-12-24). (reviewed 2026-12-24)
 - `feedback_flag_ceremony_cost_early.md`: say so BEFORE process costs more than the task. (reviewed 2026-09-08)
 - `feedback_sonnet_for_batch_tickets.md`: mechanical tickets to a Sonnet subagent; design/validation stay here. (reviewed 2026-07-14)
 - `feedback_roadmap_is_the_queue.md`: work comes from the roadmap ONLY. (reviewed 2026-09-10)

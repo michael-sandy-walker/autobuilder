@@ -157,6 +157,42 @@ class ProjectInputServiceTest {
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(intentGoal(r.inputId())).get("acceptanceCriteria")).asList().isNotEmpty();
     }
 
+    /**
+     * T1-IJ: what the operator asks with an import is the project's specification, so its goal is required. Run
+     * 2026-12-08_21-56-29: all 23 criteria were judged against the specification without it and called the loop's own.
+     */
+    @Test
+    void whatAnImportAsksForIsStatedByTheSpecification_soItsGoalIsRequired() throws IOException {
+        var grounding = mock(com.walpro.autobuilder.agent.evaluation.CriteriaGroundingService.class);
+        when(grounding.classifyGrounded(any(), anyString(), any())).thenAnswer(i -> {
+            java.util.Map<Integer, Boolean> out = new java.util.HashMap<>();
+            for (int n = 1; n <= i.<List<String>>getArgument(2).size(); n++) out.put(n, i.<String>getArgument(1).contains(INTENT));
+            return out;
+        });
+        com.walpro.autobuilder.testsupport.Commands.of(goals).setCriteriaGroundingService(grounding);
+        ProjectInputService.Report r = bring();
+
+        service.keep(r.inputId(), "operator");
+
+        GoalView landed = intentGoal(r.inputId());
+        assertThat(landed.getAcceptanceCriteria()).isNotEmpty();
+        assertThat(landed.getPlanning().criteriaBinding().values()).isNotEmpty().containsOnly("SPEC");
+        assertThat(landed.getOrigin()).isEqualTo(com.walpro.autobuilder.run.goal.SubgoalOrigin.REQUIRED);
+    }
+
+    /** T1-IJ: an import whose landing fails waits again, instead of counting as kept with no goal for it. */
+    @Test
+    void anImportWhoseLandingFailsIsPendingAgain() throws IOException {
+        ProjectInputService.Report r = bring();
+        files.writeFile("meta/inputs/" + r.inputId() + "/landing.json", "not json");
+
+        assertThatThrownBy(() -> service.keep(r.inputId(), "operator")).isInstanceOf(IllegalStateException.class);
+
+        var purpose = com.walpro.autobuilder.testsupport.Purpose.of(goals);
+        assertThat(purpose.pendingImports()).singleElement().satisfies(e -> assertThat(e.inputId()).isEqualTo(r.inputId()));
+        assertThat(purpose.specification()).doesNotContain(INTENT);
+    }
+
     @Test
     void whatTheMergedTreeDoesNotSatisfyStaysAsWork_andIsNotLeftToABootSideEffect() throws IOException {
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenAnswer(i -> {

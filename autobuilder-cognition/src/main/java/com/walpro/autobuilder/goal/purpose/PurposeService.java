@@ -349,6 +349,11 @@ public class PurposeService implements CheckpointableState {
         return decide(pending, InputEvent.KEPT, by, List.of());
     }
 
+    /** An import recorded as kept whose goals could not be landed: it waits for its confirmation again. */
+    public synchronized void waitAgain(InputEvent pending) {
+        store(pending);
+    }
+
     /** A pending import cancelled: it stays in the record and asks nothing; {@code carried} are its goals' criteria. */
     public synchronized InputEvent recordWithdrawal(String inputId, String by, List<String> carried) {
         return store(new InputEvent("event-" + UUID.randomUUID(), InputEvent.WITHDRAWAL, inputId, "withdrawn", null, null,

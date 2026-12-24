@@ -706,9 +706,18 @@ public class ProjectInputService {
             throw new IllegalArgumentException("decide its conflicts before keeping it (" + open.size() + " open: "
                     + String.join("; ", open) + ")");
         }
-        landKept(inputId);
+        // T1-IJ: recorded first, so what it asks for is judged against a specification that states it. Landed first, all
+        // its criteria were the loop's own additions, and the operator's request was optional (2026-12-08_21-56-29).
+        String before = purposeService.specification();
+        InputEvent kept = purposeService.keepImport(pending, by);
+        try {
+            landKept(inputId, before);
+        } catch (RuntimeException e) {
+            purposeService.waitAgain(pending);
+            throw e;
+        }
         log.warn("T4-ED: import {} ({}) kept by {}", inputId, pending.subject(), by);
-        return purposeService.keepImport(pending, by);
+        return kept;
     }
 
     /** What keep() lands: the criteria of the intent goal and the import's stamped goal tree. */
@@ -735,8 +744,10 @@ public class ProjectInputService {
     /**
      * T4-EG slice 4: the kept import enters the goal tree -- its intent as a goal under the root, its own goals unified
      * with the project's (GoalUnifier: one tree, no second root), the work its decisions made, and provenance links.
+     *
+     * @param specification what the project was for before this import, which the import's goals are compared under
      */
-    private void landKept(String inputId) {
+    private void landKept(String inputId, String specification) {
         String dir = "meta/inputs/" + inputId;
         InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElseThrow();
         try {
@@ -747,7 +758,7 @@ public class ProjectInputService {
             JsonNode tree = kept.get("tree");
             String sourceRoot = tree == null ? null : tree.path("metadata").path("sourceGoalId").asText(null);
             purposeService.linkInput(inputId, goalId, sourceRoot);
-            if (tree != null) new GoalUnifier(goalTree, purposeService, goalCommands, progression, goalEquivalence, purposeService.specification(), inputId).unify(tree, goalId);
+            if (tree != null) new GoalUnifier(goalTree, purposeService, goalCommands, progression, goalEquivalence, specification, inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
                     int at = line.indexOf(WORK_CONFLICT);

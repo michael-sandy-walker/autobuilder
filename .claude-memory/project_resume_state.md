@@ -11,7 +11,19 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-24 (Opus 5.6, afternoon) -- T4-MF STEP 2 DONE -- START HERE
+## 2026-12-24 (Opus 5.6, evening) -- T4-MF STEP 3 BUILT, ITS FIELD RUN CUT SHORT; PAUSE OF 3-4 DAYS -- START HERE
+
+- **The user shut the PC down for a pause of 3-4 days.** After the boot nothing runs: start Docker Desktop (`systemctl --user start docker-desktop`), check the `neo4j` container and port 7687, the local model server and the Observatory. `/tmp` may be empty: the runs are in `~/.autobuilder/run-archive/`, the driver outputs in `~/.autobuilder/kernel-drivers/`.
+- **Branch `kernel-model`**, code head `b97973d0`, suite 5,219 (32 skipped), nothing pushed.
+- **Done:** T4-MF step 3, `WorkflowStrategy`. Field `2026-12-24_15-24-48` (firestarter v3, `workflow`): STOPPED BY THE USER'S PC SHUTDOWN after 17 cycles, 11 merged, about 18 min, no error, no subgoal had used up its 5 cycles; 8/23 at 10 min. Not a result: a full run is owed.
+- **Next, in this order:**
+  1. The workflow run again, whole: `PREFLIGHT_TARGET=firestarter PREFLIGHT_EXTRA_FLAGS="--autobuilder.start.mode=NEW_PROJECT --autobuilder.engine.strategy=workflow" setsid nohup scripts/preflight.sh live 40`, `early_stop.sh` beside it. Compare with the adaptive run `2026-12-24_14-06-39` (23/23, 27 cycles, 28 min); one run each shows that both work, not which is better. Look for: a subgoal used up and what followed, requests gone at the next cycle's start.
+  2. The four kernel drivers on that jar, two at a time (baseline beside restore, then switch beside recovery); restore takes `data/firestarter` and an earlier Cashbook baseline, or this one's if `/tmp` was emptied.
+  3. Reconciliation row R4 in `docs/architecture-reconciliation.md`, then T4-MF to the user for closing.
+- **Waiting for the user:** whether to count over the archive how often a merge breaks a finished feature (first of the unfiled findings two blocks below).
+- **Not read:** the proposals preflight drafted from run `2026-12-24_14-06-39`.
+
+## 2026-12-24 (Opus 5.6, afternoon) -- T4-MF STEP 2 DONE
 
 - **Branch `kernel-model`**, code head `cf2547e9`, nothing pushed. No run live, Neo4j up. Suite 5,204 (32 skipped); the four kernel drivers pass (outputs in `~/.autobuilder/kernel-drivers/2026-12-24_cf2547e9/`); field `2026-12-24_14-06-39` (firestarter v3) GOAL_FULFILLED 23/23, 27 cycles, 28 min, 17 merges.
 - **Done:** `Continuation` / `AdaptiveContinuation` (whether the run goes on, as the strategy judges it); `StopPolicy` keeps the stops of every strategy. Seen in that run: a retry (1 of 3), one stagnating cycle with both recovery requests reaching the next cycle, one planner answer with nothing new. Not seen, tests only: the breaker coming on, a give-up, a stop.

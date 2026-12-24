@@ -93,3 +93,4 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
   - **Shared with the adaptive strategy, so not part of a comparison:** the gates and the work items they raise, the
     convergence brake and rewind, interpretation's text in the prompts, the stuck layer.
 - 2026-12-24: step 4 has nothing left to do: `runCycle(context, engine)` went with step 1.
+- 2026-12-24: step 3 is `b97973d0`. Field `2026-12-24_15-24-48` (firestarter v3, `workflow`): STOPPED BY THE USER'S PC SHUTDOWN after 17 cycles, 11 merged, about 18 min, no error, no subgoal had used up its 5 cycles; 8/23 at 10 min. Not a result: a full run is owed.

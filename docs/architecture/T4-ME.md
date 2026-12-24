@@ -514,3 +514,10 @@ one run of these 69 that kept an import; the order is still so in the code.
   prompts the same; the answers the same except where a call fails: answers remembered for the goal's other criteria are
   now kept. R1 is T1-IJ (`51de1f08`). Field run `2026-12-24_09-34-56`: GOAL_FULFILLED, 23/23, 19 cycles; 11 requests, all
   attempts. The remaining small capabilities follow as plain moves, without a draft each (the user).
+- 2026-12-24: step 3 as plain moves: specification reading (`a61b82b7`: `BuiltInSpecificationReader`, `SeedObligationsGenerator` as
+  the host; withdrawn or failing, no file is written and the derived split stands), diagnosis and coverage review
+  (`8ad45a2c`: `BuiltInDiagnostician` names the commands, `TerminalAgent` runs them in the read-only copy;
+  `BuiltInCoverageReviewer`, `CoverageRetrospectiveService` as the host). Suite 5,192. Old and new compared with scripted
+  replies: 553, 72 and 383 prompts, results the same. Live: a scratch project's seed read into 30 obligations and the run
+  fulfilled; diagnosis 4 of 6 archived questions, as first measured. A new goal's first reading comes before the project
+  journal is open, like its first claims, and is not recorded.
